@@ -28,77 +28,49 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const { data: session } = useSession();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const isOwner = session?.user?.email === "febiemosura983@gmail.com";
 
   const fetchNotifications = useCallback(async () => {
-    if (!isOwner) {
-      setIsLoading(false);
-      return;
-    }
-    
     try {
       const response = await fetch("/api/notifications");
-      if (!response.ok) throw new Error("Failed to fetch notifications");
+      if (!response.ok) throw new Error("Failed to fetch");
       const data = await response.json();
-      setNotifications(data);
+      setNotifications(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Error fetching notifications:", error);
     } finally {
       setIsLoading(false);
     }
-  }, [isOwner]);
+  }, []);
 
   useEffect(() => {
     fetchNotifications();
-    
-    // Poll for new notifications every 30 seconds
     const interval = setInterval(fetchNotifications, 30000);
-    
     return () => clearInterval(interval);
   }, [fetchNotifications]);
 
   const markAsRead = async (id: number) => {
-    try {
-      const response = await fetch("/api/notifications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id })
-      });
-      
-      if (!response.ok) throw new Error("Failed to mark as read");
-      
-      setNotifications(prev =>
-        prev.map(n => n.id === id ? { ...n, is_read: true } : n)
-      );
-    } catch (error) {
-      console.error("Error marking notification as read:", error);
-    }
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
   };
 
   const markAllAsRead = async () => {
-    try {
-      const unreadNotifications = notifications.filter(n => !n.is_read);
-      
-      // Mark all unread notifications as read
-      await Promise.all(
-        unreadNotifications.map(notif => markAsRead(notif.id))
-      );
-    } catch (error) {
-      console.error("Error marking all as read:", error);
-    }
+    const unread = notifications.filter(n => !n.is_read);
+    await Promise.all(unread.map(n => markAsRead(n.id)));
   };
-
-  const unreadCount = notifications.filter(n => !n.is_read).length;
 
   return (
     <NotificationContext.Provider
       value={{
         notifications,
-        unreadCount,
+        unreadCount: notifications.filter(n => !n.is_read).length,
         markAsRead,
         markAllAsRead,
         refreshNotifications: fetchNotifications,
-        isLoading
+        isLoading,
       }}
     >
       {children}
