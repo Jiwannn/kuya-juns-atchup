@@ -3,32 +3,58 @@
 @tailwind utilities;
 
 :root {
-  --primary: #c2410c;
-  --primary-light: #f97316;
-  --secondary: #fef3c7;
-  --accent: #b45309;
+  --primary: #2d1810;
+  --primary-light: #5c3a2e;
+  --secondary: #f5e6d3;
+  --accent: #c17817;
+  --warm-red: #a83316;
+  --cream: #faf5ef;
 }
 
 @layer base {
   body {
-    @apply bg-orange-50;
+    @apply bg-stone-50;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700 transition-colors;
+    @apply bg-[#2d1810] text-white px-4 py-2 rounded-lg hover:bg-[#5c3a2e] transition-all duration-200 shadow-md hover:shadow-lg;
   }
   
   .btn-secondary {
-    @apply bg-amber-100 text-orange-800 px-4 py-2 rounded-lg hover:bg-amber-200 transition-colors;
+    @apply bg-[#f5e6d3] text-[#2d1810] px-4 py-2 rounded-lg hover:bg-[#e8d5b8] transition-all duration-200;
   }
   
   .card {
-    @apply bg-white rounded-lg shadow-md overflow-hidden border border-orange-100;
+    @apply bg-white rounded-lg shadow-md overflow-hidden border border-stone-200 hover:shadow-lg transition-all duration-200;
   }
   
   .input-field {
-    @apply w-full px-4 py-2 border border-orange-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500;
+    @apply w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c17817] focus:border-transparent transition-all duration-200;
+  }
+  
+  .section-title {
+    @apply text-3xl font-bold text-[#2d1810] mb-6;
+  }
+  
+  .badge {
+    @apply px-3 py-1 rounded-full text-xs font-medium;
+  }
+  
+  .badge-primary {
+    @apply bg-[#f5e6d3] text-[#2d1810];
+  }
+  
+  .badge-success {
+    @apply bg-emerald-100 text-emerald-800;
+  }
+  
+  .badge-warning {
+    @apply bg-amber-100 text-amber-800;
+  }
+  
+  .badge-error {
+    @apply bg-red-100 text-red-800;
   }
 }

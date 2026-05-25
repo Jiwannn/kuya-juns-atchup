@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
 
 interface Notification {
@@ -9,14 +9,17 @@ interface Notification {
   title: string;
   message: string;
   is_read: boolean;
+  reference_id?: number;
   created_at: string;
 }
 
 interface NotificationContextType {
   notifications: Notification[];
   unreadCount: number;
-  markAsRead: (id: number) => void;
+  markAsRead: (id: number) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
+  isLoading: boolean;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -24,19 +27,26 @@ const NotificationContext = createContext<NotificationContextType | undefined>(u
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession();
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const isOwner = session?.user?.email === "febiemosura983@gmail.com";
 
-  const fetchNotifications = async () => {
-    if (!isOwner) return;
+  const fetchNotifications = useCallback(async () => {
+    if (!isOwner) {
+      setIsLoading(false);
+      return;
+    }
     
     try {
       const response = await fetch("/api/notifications");
+      if (!response.ok) throw new Error("Failed to fetch notifications");
       const data = await response.json();
       setNotifications(data);
     } catch (error) {
       console.error("Error fetching notifications:", error);
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, [isOwner]);
 
   useEffect(() => {
     fetchNotifications();
@@ -45,21 +55,36 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const interval = setInterval(fetchNotifications, 30000);
     
     return () => clearInterval(interval);
-  }, [isOwner]);
+  }, [fetchNotifications]);
 
   const markAsRead = async (id: number) => {
     try {
-      await fetch("/api/notifications", {
+      const response = await fetch("/api/notifications", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id })
       });
+      
+      if (!response.ok) throw new Error("Failed to mark as read");
       
       setNotifications(prev =>
         prev.map(n => n.id === id ? { ...n, is_read: true } : n)
       );
     } catch (error) {
       console.error("Error marking notification as read:", error);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      const unreadNotifications = notifications.filter(n => !n.is_read);
+      
+      // Mark all unread notifications as read
+      await Promise.all(
+        unreadNotifications.map(notif => markAsRead(notif.id))
+      );
+    } catch (error) {
+      console.error("Error marking all as read:", error);
     }
   };
 
@@ -71,7 +96,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         notifications,
         unreadCount,
         markAsRead,
-        refreshNotifications: fetchNotifications
+        markAllAsRead,
+        refreshNotifications: fetchNotifications,
+        isLoading
       }}
     >
       {children}

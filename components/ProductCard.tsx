@@ -8,7 +8,7 @@ interface Product {
   id: number;
   name: string;
   description: string;
-  price: number;
+  price: number | string; // Accept both number and string from API
   category: string;
   image_url: string;
   is_available: boolean;
@@ -22,12 +22,15 @@ export default function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCart();
   const [isAdding, setIsAdding] = useState(false);
 
+  // Convert price to number for safety
+  const price = typeof product.price === 'string' ? parseFloat(product.price) : product.price;
+
   const handleAddToCart = () => {
     setIsAdding(true);
     addItem({
       id: product.id,
       name: product.name,
-      price: product.price,
+      price: price, // Use converted price
       quantity: 1,
       image: product.image_url
     });
@@ -52,7 +55,9 @@ export default function ProductCard({ product }: ProductCardProps) {
         <h3 className="text-xl font-semibold text-gray-800">{product.name}</h3>
         <p className="text-gray-600 text-sm mt-1">{product.description}</p>
         <div className="flex justify-between items-center mt-4">
-          <span className="text-2xl font-bold text-orange-600">₱{product.price.toFixed(2)}</span>
+          <span className="text-2xl font-bold text-orange-600">
+            ₱{price.toFixed(2)}
+          </span>
           <button
             onClick={handleAddToCart}
             disabled={!product.is_available || isAdding}
