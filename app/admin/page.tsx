@@ -17,6 +17,10 @@ export default function AdminDashboard() {
     cateringInquiries: 0
   });
 
+  const userEmail = session?.user?.email;
+  const userRole = (session?.user as any)?.role;
+  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+
   useEffect(() => {
     if (status === "unauthenticated") {
       router.push("/auth/signin");
@@ -32,126 +36,80 @@ export default function AdminDashboard() {
       }
     };
 
-    if (session?.user?.email === "febiemosura983@gmail.com") {
+    if (isAdmin) {
       fetchStats();
     }
-  }, [session, status, router]);
+  }, [session, status, router, isAdmin]);
 
   if (status === "loading") {
-    return <div className="flex justify-center items-center min-h-screen">Loading...</div>;
+    return <div className="flex justify-center items-center min-h-screen"><div className="loading-spinner"></div></div>;
   }
 
-  if (session?.user?.email !== "febiemosura983@gmail.com") {
+  if (!isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-red-600 mb-4">Access Denied</h1>
-          <p className="text-gray-600">You don't have permission to access this page.</p>
+          <p className="text-stone-600">You don't have permission to access this page.</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-orange-50 p-6">
-      <div className="container mx-auto">
-        <h1 className="text-3xl font-bold text-orange-800 mb-8">Admin Dashboard</h1>
-        
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
-          <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-orange-600">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 text-sm">Total Orders</p>
-                <p className="text-2xl font-bold">{stats.totalOrders}</p>
-              </div>
-              <ShoppingBag className="w-8 h-8 text-orange-600" />
-            </div>
-          </div>
-          
-          <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-yellow-500">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 text-sm">Pending Orders</p>
-                <p className="text-2xl font-bold">{stats.pendingOrders}</p>
-              </div>
-              <Package className="w-8 h-8 text-yellow-500" />
-            </div>
-          </div>
-          
-          <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-green-600">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 text-sm">Products</p>
-                <p className="text-2xl font-bold">{stats.totalProducts}</p>
-              </div>
-              <Package className="w-8 h-8 text-green-600" />
-            </div>
-          </div>
-          
-          <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-blue-600">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 text-sm">New Messages</p>
-                <p className="text-2xl font-bold">{stats.newMessages}</p>
-              </div>
-              <MessageSquare className="w-8 h-8 text-blue-600" />
-            </div>
-          </div>
-          
-          <div className="bg-white p-6 rounded-lg shadow-md border-l-4 border-purple-600">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 text-sm">Catering Inquiries</p>
-                <p className="text-2xl font-bold">{stats.cateringInquiries}</p>
-              </div>
-              <Users className="w-8 h-8 text-purple-600" />
-            </div>
+    <div>
+      <h1 className="section-title">Admin Dashboard</h1>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+        <div className="card p-6 border-l-4 border-[#c17817]">
+          <div className="flex items-center justify-between">
+            <div><p className="text-stone-500 text-sm">Total Orders</p><p className="text-2xl font-bold">{stats.totalOrders}</p></div>
+            <ShoppingBag className="w-8 h-8 text-[#c17817]" />
           </div>
         </div>
+        <div className="card p-6 border-l-4 border-amber-500">
+          <div className="flex items-center justify-between">
+            <div><p className="text-stone-500 text-sm">Pending Orders</p><p className="text-2xl font-bold">{stats.pendingOrders}</p></div>
+            <Package className="w-8 h-8 text-amber-500" />
+          </div>
+        </div>
+        <div className="card p-6 border-l-4 border-emerald-600">
+          <div className="flex items-center justify-between">
+            <div><p className="text-stone-500 text-sm">Products</p><p className="text-2xl font-bold">{stats.totalProducts}</p></div>
+            <Package className="w-8 h-8 text-emerald-600" />
+          </div>
+        </div>
+        <div className="card p-6 border-l-4 border-blue-600">
+          <div className="flex items-center justify-between">
+            <div><p className="text-stone-500 text-sm">New Messages</p><p className="text-2xl font-bold">{stats.newMessages}</p></div>
+            <MessageSquare className="w-8 h-8 text-blue-600" />
+          </div>
+        </div>
+        <div className="card p-6 border-l-4 border-purple-600">
+          <div className="flex items-center justify-between">
+            <div><p className="text-stone-500 text-sm">Catering</p><p className="text-2xl font-bold">{stats.cateringInquiries}</p></div>
+            <Users className="w-8 h-8 text-purple-600" />
+          </div>
+        </div>
+      </div>
 
-        {/* Quick Actions */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <Link href="/admin/products/new" className="bg-white p-4 rounded-lg shadow hover:shadow-md transition flex items-center gap-3">
-            <div className="bg-green-100 p-3 rounded-full">
-              <Plus className="w-6 h-6 text-green-600" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Add New Product</h3>
-              <p className="text-sm text-gray-500">Create menu item</p>
-            </div>
-          </Link>
-          
-          <Link href="/admin/orders" className="bg-white p-4 rounded-lg shadow hover:shadow-md transition flex items-center gap-3">
-            <div className="bg-orange-100 p-3 rounded-full">
-              <ShoppingBag className="w-6 h-6 text-orange-600" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Manage Orders</h3>
-              <p className="text-sm text-gray-500">View and update orders</p>
-            </div>
-          </Link>
-          
-          <Link href="/admin/catering" className="bg-white p-4 rounded-lg shadow hover:shadow-md transition flex items-center gap-3">
-            <div className="bg-purple-100 p-3 rounded-full">
-              <Users className="w-6 h-6 text-purple-600" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Catering Inquiries</h3>
-              <p className="text-sm text-gray-500">Respond to inquiries</p>
-            </div>
-          </Link>
-          
-          <Link href="/admin/notifications" className="bg-white p-4 rounded-lg shadow hover:shadow-md transition flex items-center gap-3">
-            <div className="bg-yellow-100 p-3 rounded-full">
-              <Bell className="w-6 h-6 text-yellow-600" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Notifications</h3>
-              <p className="text-sm text-gray-500">View all alerts</p>
-            </div>
-          </Link>
-        </div>
+      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link href="/admin/products/new" className="card p-4 flex items-center gap-3">
+          <div className="bg-emerald-100 p-3 rounded-full"><Plus className="w-6 h-6 text-emerald-600" /></div>
+          <div><h3 className="font-semibold">Add Product</h3><p className="text-sm text-stone-500">Create menu item</p></div>
+        </Link>
+        <Link href="/admin/orders" className="card p-4 flex items-center gap-3">
+          <div className="bg-amber-100 p-3 rounded-full"><ShoppingBag className="w-6 h-6 text-amber-600" /></div>
+          <div><h3 className="font-semibold">Manage Orders</h3><p className="text-sm text-stone-500">View and update</p></div>
+        </Link>
+        <Link href="/admin/catering" className="card p-4 flex items-center gap-3">
+          <div className="bg-purple-100 p-3 rounded-full"><Users className="w-6 h-6 text-purple-600" /></div>
+          <div><h3 className="font-semibold">Catering</h3><p className="text-sm text-stone-500">View inquiries</p></div>
+        </Link>
+        <Link href="/admin/notifications" className="card p-4 flex items-center gap-3">
+          <div className="bg-blue-100 p-3 rounded-full"><Bell className="w-6 h-6 text-blue-600" /></div>
+          <div><h3 className="font-semibold">Notifications</h3><p className="text-sm text-stone-500">View all alerts</p></div>
+        </Link>
       </div>
     </div>
   );

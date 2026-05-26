@@ -5,37 +5,46 @@ import { useSession, signOut } from "next-auth/react";
 import { useCart } from "@/context/CartContext";
 import { ShoppingCart, User, LogOut, Menu as MenuIcon, ChefHat } from "lucide-react";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import NotificationBell from "./NotificationBell";
 
 export default function Navbar() {
   const { data: session } = useSession();
   const { totalItems, toggleCart } = useCart();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const router = useRouter();
 
-  const isAdmin = session?.user?.email === "febiemosura983@gmail.com";
+  const userEmail = session?.user?.email;
+  const userRole = (session?.user as any)?.role;
+  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+
+  const handleLogout = async () => {
+    await signOut({ redirect: false });
+    router.push("/auth/signin");
+  };
 
   return (
-    <nav className="bg-gradient-to-r from-orange-700 to-orange-600 text-white shadow-lg sticky top-0 z-40">
+    <nav className="bg-[#2d1810] text-white shadow-lg sticky top-0 z-40">
       <div className="container mx-auto px-4">
         <div className="flex justify-between items-center h-20">
           <Link href="/" className="flex items-center space-x-3">
-            <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center">
-              <span className="text-orange-700 font-bold text-xl">KJ</span>
+            <div className="w-12 h-12 bg-[#c17817] rounded-full flex items-center justify-center">
+              <span className="text-white font-bold text-xl">KJ</span>
             </div>
             <div className="hidden md:block">
               <h1 className="text-xl font-bold">Kuya Jun's Atchup</h1>
-              <p className="text-xs text-orange-200">Sabaw Eatery</p>
+              <p className="text-xs text-stone-300">Sabaw Eatery</p>
             </div>
           </Link>
 
-          {/* Desktop Menu */}
           <div className="hidden md:flex items-center space-x-6">
-            <Link href="/" className="hover:text-amber-200 transition">Home</Link>
-            <Link href="/menu" className="hover:text-amber-200 transition">Menu</Link>
-            <Link href="/catering" className="hover:text-amber-200 transition">Catering</Link>
-            <Link href="/contact" className="hover:text-amber-200 transition">Contact</Link>
+            <Link href="/" className="hover:text-[#c17817] transition">Home</Link>
+            <Link href="/menu" className="hover:text-[#c17817] transition">Menu</Link>
+            <Link href="/catering" className="hover:text-[#c17817] transition">Catering</Link>
+            <Link href="/contact" className="hover:text-[#c17817] transition">Contact</Link>
             
             {isAdmin && (
-              <Link href="/admin" className="flex items-center gap-1 bg-amber-500 px-3 py-1 rounded-full text-sm">
+              <Link href="/admin" className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm">
                 <ChefHat className="w-4 h-4" />
                 Admin
               </Link>
@@ -44,11 +53,13 @@ export default function Navbar() {
             <button onClick={toggleCart} className="relative">
               <ShoppingCart className="w-6 h-6" />
               {totalItems > 0 && (
-                <span className="absolute -top-2 -right-2 bg-amber-400 text-orange-900 text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                <span className="absolute -top-2 -right-2 bg-[#c17817] text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
                   {totalItems}
                 </span>
               )}
             </button>
+
+            <NotificationBell />
 
             {session ? (
               <div className="flex items-center gap-3">
@@ -56,51 +67,50 @@ export default function Navbar() {
                   <User className="w-5 h-5" />
                   <span className="text-sm">{session.user?.name}</span>
                 </div>
-                <button onClick={() => signOut()} className="bg-orange-800 p-2 rounded-full hover:bg-orange-900">
+                <button onClick={handleLogout} className="bg-[#5c3a2e] p-2 rounded-full hover:bg-[#a83316] transition" title="Sign Out">
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              <Link href="/auth/signin" className="bg-amber-400 text-orange-900 px-4 py-2 rounded-lg font-semibold hover:bg-amber-300">
+              <Link href="/auth/signin" className="bg-[#c17817] text-white px-4 py-2 rounded-lg font-semibold hover:bg-[#a06815] transition">
                 Sign In
               </Link>
             )}
           </div>
 
-          {/* Mobile Menu Button */}
           <div className="flex items-center gap-3 md:hidden">
             <button onClick={toggleCart} className="relative">
               <ShoppingCart className="w-6 h-6" />
               {totalItems > 0 && (
-                <span className="absolute -top-2 -right-2 bg-amber-400 text-orange-900 text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+                <span className="absolute -top-2 -right-2 bg-[#c17817] text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
                   {totalItems}
                 </span>
               )}
             </button>
+            <NotificationBell />
             <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
               <MenuIcon className="w-6 h-6" />
             </button>
           </div>
         </div>
 
-        {/* Mobile Menu */}
         {isMobileMenuOpen && (
-          <div className="md:hidden py-4 border-t border-orange-500">
+          <div className="md:hidden py-4 border-t border-[#5c3a2e]">
             <div className="flex flex-col space-y-3">
-              <Link href="/" className="hover:text-amber-200 transition" onClick={() => setIsMobileMenuOpen(false)}>Home</Link>
-              <Link href="/menu" className="hover:text-amber-200 transition" onClick={() => setIsMobileMenuOpen(false)}>Menu</Link>
-              <Link href="/catering" className="hover:text-amber-200 transition" onClick={() => setIsMobileMenuOpen(false)}>Catering</Link>
-              <Link href="/contact" className="hover:text-amber-200 transition" onClick={() => setIsMobileMenuOpen(false)}>Contact</Link>
+              <Link href="/" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Home</Link>
+              <Link href="/menu" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Menu</Link>
+              <Link href="/catering" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Catering</Link>
+              <Link href="/contact" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Contact</Link>
               
               {isAdmin && (
-                <Link href="/admin" className="flex items-center gap-1 bg-amber-500 px-3 py-1 rounded-full text-sm w-fit">
+                <Link href="/admin" className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm w-fit">
                   <ChefHat className="w-4 h-4" />
                   Admin
                 </Link>
               )}
               
               {session ? (
-                <button onClick={() => signOut()} className="text-left">Sign Out</button>
+                <button onClick={handleLogout} className="text-left">Sign Out</button>
               ) : (
                 <Link href="/auth/signin">Sign In</Link>
               )}

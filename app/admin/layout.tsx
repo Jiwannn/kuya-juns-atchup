@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { 
   ChefHat, 
@@ -16,7 +16,11 @@ import {
   MessageSquare,
   BarChart,
   Phone,
-  Star
+  Star,
+  ChevronLeft,
+  ChevronRight,
+  Menu,
+  X
 } from "lucide-react";
 
 export default function AdminLayout({
@@ -27,155 +31,169 @@ export default function AdminLayout({
   const { data: session, status } = useSession();
   const router = useRouter();
   const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Only render admin layout if we're on an admin page
   const isAdminPage = pathname?.startsWith('/admin');
 
   useEffect(() => {
+    if (status === "loading") return;
+
     if (status === "unauthenticated" && isAdminPage) {
       router.push("/auth/signin");
       return;
     }
 
-    if (status === "authenticated" && session?.user?.role !== 'admin' && isAdminPage) {
+    const userEmail = session?.user?.email;
+    const userRole = (session?.user as any)?.role;
+    const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+    
+    if (status === "authenticated" && !isAdmin && isAdminPage) {
       router.push("/");
       return;
     }
   }, [status, session, router, isAdminPage]);
 
-  // If not on admin page, don't render admin layout
   if (!isAdminPage) {
     return <>{children}</>;
   }
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 flex items-center justify-center">
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-16 h-16 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading admin panel...</p>
+          <div className="loading-spinner mx-auto mb-4"></div>
+          <p className="text-stone-600">Loading admin panel...</p>
         </div>
       </div>
     );
   }
 
-  if (!session || session.user?.role !== 'admin') {
+  const userEmail = session?.user?.email;
+  const userRole = (session?.user as any)?.role;
+  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+
+  if (!session || !isAdmin) {
     return null;
   }
 
+  const navItems = [
+    { href: "/admin", label: "Dashboard", icon: BarChart },
+    { href: "/admin/products", label: "Products", icon: Package },
+    { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
+    { href: "/admin/catering", label: "Catering", icon: Calendar },
+    { href: "/admin/messages", label: "Messages", icon: MessageSquare },
+    { href: "/admin/reviews", label: "Reviews", icon: Star },
+    { href: "/admin/users", label: "Users", icon: Users },
+    { href: "/admin/settings/payments", label: "Payments", icon: Wallet },
+    { href: "/admin/settings/contact", label: "Contact", icon: Phone },
+    { href: "/admin/settings", label: "Settings", icon: Settings },
+  ];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50">
-      {/* Admin Header */}
-      <div className="bg-gradient-to-r from-orange-700 to-orange-600 text-white shadow-lg fixed top-0 left-0 right-0 z-[100]">
-        <div className="container mx-auto px-4">
-          <div className="flex justify-between items-center h-20">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center shadow-md">
-                <ChefHat className="w-7 h-7 text-orange-700" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold">Admin Dashboard</h1>
-                <p className="text-sm text-orange-200">Welcome, {session.user?.name}</p>
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-4">
-              <Link 
-                href="/" 
-                className="flex items-center gap-2 px-4 py-2 bg-white/10 rounded-lg hover:bg-white/20 transition"
-                onClick={() => {
-                  window.location.href = '/';
-                }}
-              >
-                <Home className="w-5 h-5" />
-                <span className="text-sm">View Site</span>
-              </Link>
-            </div>
-          </div>
+    <div className="min-h-screen bg-stone-50">
+      {/* Mobile Header */}
+      <div className="lg:hidden bg-[#2d1810] text-white p-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <button onClick={() => setMobileOpen(!mobileOpen)}>
+            {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+          <ChefHat className="w-8 h-8 text-[#c17817]" />
+          <span className="font-bold">Admin</span>
         </div>
       </div>
 
-      {/* Admin Navigation */}
-      <div className="bg-white border-b border-orange-100 fixed top-20 left-0 right-0 z-[90] shadow-sm">
-        <div className="container mx-auto px-4 overflow-x-auto">
-          <div className="flex gap-2 py-4 min-w-max">
-            <Link 
-              href="/admin" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <BarChart className="w-5 h-5" />
-              <span>Dashboard</span>
-            </Link>
-            <Link 
-              href="/admin/products" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <Package className="w-5 h-5" />
-              <span>Products</span>
-            </Link>
-            <Link 
-              href="/admin/orders" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <ShoppingBag className="w-5 h-5" />
-              <span>Orders</span>
-            </Link>
-            <Link 
-              href="/admin/catering" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <Calendar className="w-5 h-5" />
-              <span>Catering</span>
-            </Link>
-            <Link 
-              href="/admin/messages" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <MessageSquare className="w-5 h-5" />
-              <span>Messages</span>
-            </Link>
-            <Link 
-              href="/admin/reviews" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <Star className="w-5 h-5" />
-              <span>Reviews</span>
-            </Link>
-            <Link 
-              href="/admin/users" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <Users className="w-5 h-5" />
-              <span>Users</span>
-            </Link>
-            <Link 
-              href="/admin/settings/payments" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <Wallet className="w-5 h-5" />
-              <span>Payments</span>
-            </Link>
-            <Link 
-              href="/admin/settings/contact" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <Phone className="w-5 h-5" />
-              <span>Contact</span>
-            </Link>
-            <Link 
-              href="/admin/settings" 
-              className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition"
-            >
-              <Settings className="w-5 h-5" />
-              <span>Settings</span>
-            </Link>
-          </div>
+      {/* Mobile Overlay */}
+      {mobileOpen && (
+        <div 
+          className="lg:hidden fixed inset-0 bg-black/50 z-40"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside className={`
+        fixed top-0 left-0 h-full bg-[#2d1810] text-white z-50 transition-all duration-300
+        ${sidebarOpen ? 'w-64' : 'w-20'}
+        ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+      `}>
+        {/* Logo */}
+        <div className="p-4 border-b border-[#5c3a2e] flex items-center justify-between">
+          <Link href="/admin" className="flex items-center gap-3 min-w-0">
+            <ChefHat className="w-8 h-8 text-[#c17817] flex-shrink-0" />
+            {sidebarOpen && (
+              <div className="truncate">
+                <h1 className="font-bold text-sm">Kuya Jun's</h1>
+                <p className="text-xs text-stone-400">Admin Panel</p>
+              </div>
+            )}
+          </Link>
+          <button 
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="hidden lg:block text-stone-400 hover:text-white"
+          >
+            {sidebarOpen ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          </button>
         </div>
-      </div>
+
+        {/* Navigation */}
+        <nav className="p-2 space-y-1 overflow-y-auto h-[calc(100%-200px)]">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = pathname === item.href || pathname?.startsWith(item.href + '/');
+            
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={`
+                  flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200
+                  ${isActive 
+                    ? 'bg-[#c17817] text-white shadow-lg' 
+                    : 'text-stone-300 hover:bg-[#5c3a2e] hover:text-white'
+                  }
+                `}
+                title={!sidebarOpen ? item.label : undefined}
+              >
+                <Icon className="w-5 h-5 flex-shrink-0" />
+                {sidebarOpen && <span className="truncate">{item.label}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Bottom */}
+        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-[#5c3a2e]">
+          <Link
+            href="/"
+            className={`
+              flex items-center gap-3 text-stone-400 hover:text-white transition
+              ${!sidebarOpen && 'justify-center'}
+            `}
+          >
+            <Home className="w-5 h-5" />
+            {sidebarOpen && <span>Back to Store</span>}
+          </Link>
+        </div>
+      </aside>
 
       {/* Main Content */}
-      <div className="pt-40 px-4 pb-8 min-h-screen">
-        <div className="container mx-auto max-w-7xl">
+      <div className={`
+        transition-all duration-300 pt-4 lg:pt-0
+        ${sidebarOpen ? 'lg:ml-64' : 'lg:ml-20'}
+      `}>
+        {/* Top Bar */}
+        <div className="bg-white border-b border-stone-200 px-6 py-3 hidden lg:flex items-center justify-end">
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-stone-600">
+              Welcome, <span className="font-semibold">{session.user?.name}</span>
+            </span>
+          </div>
+        </div>
+        
+        {/* Page Content */}
+        <div className="p-6">
           {children}
         </div>
       </div>

@@ -15,6 +15,144 @@
   body {
     @apply bg-stone-50;
   }
+
+  /* Override ALL orange classes */
+  .bg-orange-50,
+  .bg-orange-100,
+  .bg-orange-200 {
+    background-color: #f5e6d3 !important;
+  }
+
+  .bg-orange-600,
+  .bg-orange-700,
+  .bg-orange-800,
+  .bg-orange-900,
+  .bg-orange-500 {
+    background-color: #2d1810 !important;
+  }
+
+  .from-orange-700,
+  .from-orange-600,
+  .from-orange-500,
+  .from-orange-400 {
+    --tw-gradient-from: #2d1810 var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: rgb(45 24 16 / 0) var(--tw-gradient-to-position) !important;
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+  }
+
+  .to-orange-600,
+  .to-orange-500,
+  .to-orange-400 {
+    --tw-gradient-to: #5c3a2e var(--tw-gradient-to-position) !important;
+  }
+
+  .text-orange-600,
+  .text-orange-700,
+  .text-orange-800,
+  .text-orange-900,
+  .text-orange-500 {
+    color: #2d1810 !important;
+  }
+
+  .text-orange-100,
+  .text-orange-200 {
+    color: #f5e6d3 !important;
+  }
+
+  .text-amber-200 {
+    color: #c17817 !important;
+  }
+
+  .text-amber-100 {
+    color: #f5e6d3 !important;
+  }
+
+  .bg-amber-400,
+  .bg-amber-500,
+  .bg-amber-300 {
+    background-color: #c17817 !important;
+  }
+
+  .hover\:bg-amber-300:hover,
+  .hover\:bg-amber-400:hover {
+    background-color: #a06815 !important;
+  }
+
+  .text-amber-900 {
+    color: #ffffff !important;
+  }
+
+  .border-orange-600,
+  .border-orange-500,
+  .border-orange-200,
+  .border-orange-100 {
+    border-color: #c17817 !important;
+  }
+
+  .ring-orange-500,
+  .ring-orange-600 {
+    --tw-ring-color: #c17817 !important;
+  }
+
+  .hover\:bg-orange-50:hover,
+  .hover\:bg-orange-100:hover {
+    background-color: #f5e6d3 !important;
+  }
+
+  .hover\:bg-orange-700:hover,
+  .hover\:bg-orange-600:hover {
+    background-color: #5c3a2e !important;
+  }
+
+  .hover\:bg-orange-200:hover {
+    background-color: #e8d5b8 !important;
+  }
+
+  .hover\:text-orange-600:hover,
+  .hover\:text-orange-700:hover {
+    color: #c17817 !important;
+  }
+
+  .hover\:text-orange-800:hover {
+    color: #2d1810 !important;
+  }
+
+  .text-orange-50 {
+    color: #faf5ef !important;
+  }
+
+  .bg-orange-300,
+  .bg-orange-400 {
+    background-color: #c17817 !important;
+  }
+
+  .divide-orange-100 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #f5e6d3 !important;
+  }
+
+  .placeholder-orange-400::placeholder {
+    color: #c17817 !important;
+  }
+
+  .accent-orange-600 {
+    accent-color: #c17817 !important;
+  }
+
+  .caret-orange-600 {
+    caret-color: #c17817 !important;
+  }
+
+  .stroke-orange-600 {
+    stroke: #c17817 !important;
+  }
+
+  .fill-orange-600 {
+    fill: #c17817 !important;
+  }
+
+  .shadow-orange-500\/50 {
+    --tw-shadow-color: rgb(193 120 23 / 0.5) !important;
+  }
 }
 
 @layer components {
@@ -79,40 +217,21 @@
 
 /* Toast Animations */
 @keyframes enter {
-  0% {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  100% {
-    transform: translateX(0);
-    opacity: 1;
-  }
+  0% { transform: translateX(100%); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
 }
 
 @keyframes leave {
-  0% {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(100%);
-    opacity: 0;
-  }
+  0% { transform: translateX(0); opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
 }
 
-.animate-enter {
-  animation: enter 0.3s ease-out;
-}
-
-.animate-leave {
-  animation: leave 0.3s ease-in forwards;
-}
+.animate-enter { animation: enter 0.3s ease-out; }
+.animate-leave { animation: leave 0.3s ease-in forwards; }
 
 /* Loading Spinner */
 @keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  to { transform: rotate(360deg); }
 }
 
 .loading-spinner {

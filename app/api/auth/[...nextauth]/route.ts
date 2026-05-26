@@ -4,14 +4,6 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { sql } from "@vercel/postgres";
 
-import { DefaultSession } from "next-auth";
-
-declare module "next-auth" {
-  interface Session {
-    user: DefaultSession["user"] & { id?: string };
-  }
-}
-
 const handler = NextAuth({
   providers: [
     GoogleProvider({
@@ -40,10 +32,11 @@ const handler = NextAuth({
         if (!isValid) return null;
 
         return {
-          id: user.rows[0].id,
+          id: String(user.rows[0].id),
           email: user.rows[0].email,
           name: user.rows[0].name,
-        };
+          role: user.rows[0].role || 'customer',
+        } as any;
       }
     })
   ],
@@ -56,16 +49,24 @@ const handler = NextAuth({
         
         if (existingUser.rows.length === 0) {
           await sql`
-            INSERT INTO users (email, name, provider)
-            VALUES (${user.email}, ${user.name}, 'google')
+            INSERT INTO users (email, name, provider, role)
+            VALUES (${user.email}, ${user.name}, 'google', 'customer')
           `;
         }
       }
       return true;
     },
+    async jwt({ token, user }) {
+      if (user) {
+        token.role = (user as any).role;
+        token.id = user.id;
+      }
+      return token;
+    },
     async session({ session, token }) {
       if (session?.user) {
-        session.user.id = token.sub!;
+        session.user.id = token.id as string;
+        (session.user as any).role = token.role;
       }
       return session;
     },

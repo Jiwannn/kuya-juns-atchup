@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-import Navbar from "@/components/Navbar";
-import CartSidebar from "@/components/CartSidebar";
-import NotificationToast from "@/components/NotificationToast";
 import { Toaster } from "react-hot-toast";
+import AppShell from "@/components/AppShell";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -23,15 +21,8 @@ export default function RootLayout({
     <html lang="en">
       <body className={inter.className}>
         <Providers>
-          <div className="min-h-screen bg-stone-50">
-            <Navbar />
-            <div className="flex">
-              <main className="flex-1">{children}</main>
-              <CartSidebar />
-            </div>
-            <NotificationToast />
-            <Toaster position="top-right" />
-          </div>
+          <AppShell>{children}</AppShell>
+          <Toaster position="top-right" />
         </Providers>
       </body>
     </html>
