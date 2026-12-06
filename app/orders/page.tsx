@@ -82,6 +82,12 @@ export default function OrdersPage() {
     }
   };
 
+  const cancelOrder = async (id: number) => {
+    const res = await fetch(`/api/orders/${id}/cancel`, { method: "POST" });
+    const d = await res.json();
+    if (!res.ok) alert(d.error); else fetchOrders();
+  };
+
   // Helper function to format currency safely
   const formatCurrency = (amount: number | string | undefined): string => {
     if (amount === undefined || amount === null) return '₱0.00';
@@ -228,6 +234,16 @@ export default function OrdersPage() {
                   <span className="text-orange-600">{formatCurrency(selectedOrder.total_amount)}</span>
                 </div>
               </div>
+
+              {/* Receipt Button */}
+              <div>
+                <Link
+                  href={`/orders/${selectedOrder.id}/receipt`}
+                  className="inline-block bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700"
+                >
+                  View Receipt
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -309,10 +325,27 @@ export default function OrdersPage() {
                         {order.items?.length || 0} item(s)
                       </span>
                     </div>
-                    <button className="text-orange-600 hover:text-orange-700 flex items-center gap-1">
-                      View Details
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-4">
+                      {order.status === "pending" && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); cancelOrder(order.id); }}
+                          className="text-red-600 hover:underline text-sm"
+                        >
+                          Cancel Order
+                        </button>
+                      )}
+                      <Link
+                        href={`/orders/${order.id}/receipt`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-orange-600 hover:underline text-sm"
+                      >
+                        Receipt
+                      </Link>
+                      <button className="text-orange-600 hover:text-orange-700 flex items-center gap-1">
+                        View Details
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useCart } from "@/context/CartContext";
-import { Search, ShoppingCart } from "lucide-react";
-import Image from "next/image";
+import { Search } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
+import ProductModal from "@/components/ProductModal";
 
 interface Product {
   id: number;
@@ -12,7 +11,7 @@ interface Product {
   description: string;
   price: number;
   category: string;
-  image_url: string;
+  image_url: string | null;
   is_available: boolean;
 }
 
@@ -22,14 +21,11 @@ export default function MenuPage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
-  useEffect(() => {
-    fetchProducts();
-  }, []);
+  useEffect(() => { fetchProducts(); }, []);
 
-  useEffect(() => {
-    filterProducts();
-  }, [selectedCategory, searchQuery, products]);
+  useEffect(() => { filterProducts(); }, [selectedCategory, searchQuery, products]);
 
   const fetchProducts = async () => {
     try {
@@ -45,18 +41,15 @@ export default function MenuPage() {
 
   const filterProducts = () => {
     let filtered = products;
-    
     if (selectedCategory !== "all") {
       filtered = filtered.filter(p => p.category === selectedCategory);
     }
-    
     if (searchQuery) {
-      filtered = filtered.filter(p => 
+      filtered = filtered.filter(p =>
         p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.description.toLowerCase().includes(searchQuery.toLowerCase())
       );
     }
-    
     setFilteredProducts(filtered);
   };
 
@@ -70,7 +63,7 @@ export default function MenuPage() {
     <div className="min-h-screen bg-orange-50 py-8">
       <div className="container mx-auto px-4">
         <h1 className="text-3xl font-bold text-orange-800 mb-8">Our Menu</h1>
-        
+
         {/* Search and Filter */}
         <div className="bg-white rounded-lg shadow-md p-4 mb-8">
           <div className="flex flex-col md:flex-row gap-4">
@@ -101,7 +94,7 @@ export default function MenuPage() {
         {/* Products Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product.id} product={product} onOpen={setSelectedProduct} />
           ))}
         </div>
 
@@ -111,6 +104,10 @@ export default function MenuPage() {
           </div>
         )}
       </div>
+
+      {selectedProduct && (
+        <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+      )}
     </div>
   );
 }

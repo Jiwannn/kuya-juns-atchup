@@ -1,60 +1,96 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { Settings, Save, RefreshCw, Phone, Mail, MapPin, Clock, Facebook, Instagram, Twitter, AlertCircle } from "lucide-react";
-import Link from "next/link";
+import { Phone, Mail, MapPin, Clock, Facebook, Instagram, Twitter, Smartphone, Building2, DollarSign, Save, RefreshCw } from "lucide-react";
 
-interface ContactSettings { phone: string; email: string; address: string; business_hours: string; facebook: string; instagram: string; twitter: string; }
+const DEFAULT_CONTACT = { phone: "", email: "", address: "", business_hours: "", facebook: "#", instagram: "#", twitter: "#" };
+const DEFAULT_PAYMENT = { gcash_number: "", gcash_name: "", bank_name: "", bank_account_name: "", bank_account_number: "", bank_account_type: "Savings", cod_available: true };
 
 export default function AdminSettings() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+  const [contact, setContact] = useState<any>(DEFAULT_CONTACT);
+  const [payment, setPayment] = useState<any>(DEFAULT_PAYMENT);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [contactSettings, setContactSettings] = useState<ContactSettings>({ phone: "0938 585 9744", email: "febiemosura983@gmail.com", address: "Available on FoodPanda & GrabFood", business_hours: "Monday - Sunday, 9:00 AM - 9:00 PM", facebook: "#", instagram: "#", twitter: "#" });
+  const [msg, setMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const userEmail = session?.user?.email;
-  const userRole = (session?.user as any)?.role;
-  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [c, p] = await Promise.all([fetch("/api/admin/contact-settings"), fetch("/api/admin/payment-settings")]);
+      if (c.ok) setContact({ ...DEFAULT_CONTACT, ...(await c.json()) });
+      if (p.ok) setPayment({ ...DEFAULT_PAYMENT, ...(await p.json()) });
+    } catch { setMsg({ type: "err", text: "Failed to load settings" }); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []);
 
-  useEffect(() => {
-    if (status === "loading") return;
-    if (!session || !isAdmin) { router.push("/"); return; }
-    fetchSettings();
-  }, [session, status, router]);
-
-  const fetchSettings = async () => {
-    try { setLoading(true); setError(null); const response = await fetch("/api/admin/contact-settings"); if (!response.ok) throw new Error("Failed to fetch settings"); const data = await response.json(); setContactSettings({ phone: data.phone || "0938 585 9744", email: data.email || "febiemosura983@gmail.com", address: data.address || "Available on FoodPanda & GrabFood", business_hours: data.business_hours || "Monday - Sunday, 9:00 AM - 9:00 PM", facebook: data.facebook || "#", instagram: data.instagram || "#", twitter: data.twitter || "#" }); } catch (error) { setError("Failed to load settings"); } finally { setLoading(false); }
+  const save = async () => {
+    setSaving(true); setMsg(null);
+    try {
+      const post = (url: string, body: any) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const [c, p] = await Promise.all([post("/api/admin/contact-settings", contact), post("/api/admin/payment-settings", payment)]);
+      if (!c.ok || !p.ok) throw new Error();
+      setMsg({ type: "ok", text: "Settings saved successfully!" });
+      setTimeout(() => setMsg(null), 3000);
+    } catch { setMsg({ type: "err", text: "Failed to save settings" }); }
+    finally { setSaving(false); }
   };
 
-  const handleSave = async () => {
-    setSaving(true); setError(null); setSuccess(false);
-    try { const response = await fetch("/api/admin/contact-settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(contactSettings) }); if (!response.ok) throw new Error("Failed to save settings"); setSuccess(true); setTimeout(() => setSuccess(false), 3000); await fetchSettings(); } catch (error) { setError(error instanceof Error ? error.message : "Failed to save settings"); } finally { setSaving(false); }
-  };
+  const field = (label: string, value: string, onChange: (v: string) => void, type = "text") => (
+    <div><label className="block text-sm font-medium text-stone-700 mb-1">{label}</label>
+      <input type={type} value={value || ""} onChange={(e) => onChange(e.target.value)} className="input-field" /></div>
+  );
 
-  if (loading) return <div className="min-h-screen bg-stone-50 flex items-center justify-center"><div className="loading-spinner"></div></div>;
+  if (loading) return <div className="p-12 text-center"><div className="loading-spinner mx-auto"></div></div>;
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6"><div><h1 className="section-title">Contact Settings</h1><p className="text-stone-600 mt-1">Configure your business contact information</p></div><div className="flex gap-2"><button onClick={fetchSettings} className="px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 transition flex items-center gap-2"><RefreshCw className="w-4 h-4" />Refresh</button><button onClick={handleSave} disabled={saving} className="btn-primary flex items-center gap-2"><Save className="w-4 h-4" />{saving ? "Saving..." : "Save Changes"}</button></div></div>
-      {error && <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 flex items-center gap-3"><AlertCircle className="w-5 h-5 text-red-500" /><p className="text-red-700">{error}</p></div>}
-      {success && <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 mb-6 flex items-center gap-3"><div className="w-5 h-5 text-emerald-500">✓</div><p className="text-emerald-700">Settings saved successfully!</p></div>}
-      <div className="card p-8">
-        <div className="space-y-6">
-          <div className="flex items-start gap-4 p-4 bg-[#f5e6d3] rounded-xl"><div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0"><Phone className="w-5 h-5 text-[#2d1810]" /></div><div className="flex-1"><label className="block text-sm font-medium text-stone-700 mb-1">Phone Number</label><input type="text" value={contactSettings.phone} onChange={(e) => setContactSettings({...contactSettings, phone: e.target.value})} className="input-field" /></div></div>
-          <div className="flex items-start gap-4 p-4 bg-[#f5e6d3] rounded-xl"><div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0"><Mail className="w-5 h-5 text-[#2d1810]" /></div><div className="flex-1"><label className="block text-sm font-medium text-stone-700 mb-1">Email Address</label><input type="email" value={contactSettings.email} onChange={(e) => setContactSettings({...contactSettings, email: e.target.value})} className="input-field" /></div></div>
-          <div className="flex items-start gap-4 p-4 bg-[#f5e6d3] rounded-xl"><div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0"><MapPin className="w-5 h-5 text-[#2d1810]" /></div><div className="flex-1"><label className="block text-sm font-medium text-stone-700 mb-1">Address / Delivery Partners</label><input type="text" value={contactSettings.address} onChange={(e) => setContactSettings({...contactSettings, address: e.target.value})} className="input-field" /></div></div>
-          <div className="flex items-start gap-4 p-4 bg-[#f5e6d3] rounded-xl"><div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center flex-shrink-0"><Clock className="w-5 h-5 text-[#2d1810]" /></div><div className="flex-1"><label className="block text-sm font-medium text-stone-700 mb-1">Business Hours</label><input type="text" value={contactSettings.business_hours} onChange={(e) => setContactSettings({...contactSettings, business_hours: e.target.value})} className="input-field" /></div></div>
-          <div className="border-t border-stone-200 pt-6"><h3 className="text-lg font-semibold text-stone-800 mb-4">Social Media Links</h3>
-            <div className="flex items-start gap-4 mb-4"><div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0"><Facebook className="w-5 h-5 text-blue-600" /></div><div className="flex-1"><label className="block text-sm font-medium text-stone-700 mb-1">Facebook URL</label><input type="url" value={contactSettings.facebook} onChange={(e) => setContactSettings({...contactSettings, facebook: e.target.value})} className="input-field" placeholder="https://facebook.com/kuyajuns" /></div></div>
-            <div className="flex items-start gap-4 mb-4"><div className="w-10 h-10 bg-pink-100 rounded-lg flex items-center justify-center flex-shrink-0"><Instagram className="w-5 h-5 text-pink-600" /></div><div className="flex-1"><label className="block text-sm font-medium text-stone-700 mb-1">Instagram URL</label><input type="url" value={contactSettings.instagram} onChange={(e) => setContactSettings({...contactSettings, instagram: e.target.value})} className="input-field" placeholder="https://instagram.com/kuyajuns" /></div></div>
-            <div className="flex items-start gap-4"><div className="w-10 h-10 bg-sky-100 rounded-lg flex items-center justify-center flex-shrink-0"><Twitter className="w-5 h-5 text-sky-600" /></div><div className="flex-1"><label className="block text-sm font-medium text-stone-700 mb-1">Twitter URL</label><input type="url" value={contactSettings.twitter} onChange={(e) => setContactSettings({...contactSettings, twitter: e.target.value})} className="input-field" placeholder="https://twitter.com/kuyajuns" /></div></div>
+      <div className="flex justify-between items-center mb-6 flex-wrap gap-3">
+        <div><h1 className="section-title">Settings</h1><p className="text-stone-600 mt-1">Business contact information and payment methods</p></div>
+        <div className="flex gap-2">
+          <button onClick={load} className="px-4 py-2 bg-stone-100 text-stone-700 rounded-lg hover:bg-stone-200 flex items-center gap-2"><RefreshCw className="w-4 h-4" />Refresh</button>
+          <button onClick={save} disabled={saving} className="btn-primary flex items-center gap-2"><Save className="w-4 h-4" />{saving ? "Saving..." : "Save Changes"}</button>
+        </div>
+      </div>
+
+      {msg && <div className={`rounded-lg p-4 mb-6 border ${msg.type === "ok" ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-red-50 border-red-200 text-red-700"}`}>{msg.text}</div>}
+
+      <div className="grid lg:grid-cols-2 gap-6">
+        <div className="card p-6 space-y-4">
+          <h2 className="text-xl font-bold flex items-center gap-2"><Phone className="w-5 h-5 text-[#c17817]" />Contact Information</h2>
+          {field("Phone Number", contact.phone, (v) => setContact({ ...contact, phone: v }))}
+          {field("Email Address", contact.email, (v) => setContact({ ...contact, email: v }), "email")}
+          {field("Address / Delivery Partners", contact.address, (v) => setContact({ ...contact, address: v }))}
+          {field("Business Hours", contact.business_hours, (v) => setContact({ ...contact, business_hours: v }))}
+          <div className="border-t pt-4 space-y-4">
+            <h3 className="font-semibold">Social Media</h3>
+            {field("Facebook URL", contact.facebook, (v) => setContact({ ...contact, facebook: v }))}
+            {field("Instagram URL", contact.instagram, (v) => setContact({ ...contact, instagram: v }))}
+            {field("Twitter URL", contact.twitter, (v) => setContact({ ...contact, twitter: v }))}
           </div>
-          <div className="mt-8 border-t border-stone-200 pt-6"><h3 className="text-lg font-semibold text-stone-800 mb-4">Preview</h3><div className="bg-[#2d1810] rounded-xl p-6 text-white"><h4 className="text-xl font-bold mb-4">How customers will see it</h4><div className="space-y-2"><p><span className="text-[#c17817]">Phone:</span> {contactSettings.phone}</p><p><span className="text-[#c17817]">Email:</span> {contactSettings.email}</p><p><span className="text-[#c17817]">Address:</span> {contactSettings.address}</p><p><span className="text-[#c17817]">Hours:</span> {contactSettings.business_hours}</p></div></div></div>
+        </div>
+
+        <div className="space-y-6">
+          <div className="card p-6 space-y-4">
+            <h2 className="text-xl font-bold flex items-center gap-2"><Smartphone className="w-5 h-5 text-blue-600" />GCash</h2>
+            {field("GCash Number", payment.gcash_number, (v) => setPayment({ ...payment, gcash_number: v }))}
+            {field("GCash Account Name", payment.gcash_name, (v) => setPayment({ ...payment, gcash_name: v }))}
+          </div>
+          <div className="card p-6 space-y-4">
+            <h2 className="text-xl font-bold flex items-center gap-2"><Building2 className="w-5 h-5 text-emerald-600" />Bank Transfer</h2>
+            {field("Bank Name", payment.bank_name, (v) => setPayment({ ...payment, bank_name: v }))}
+            <div><label className="block text-sm font-medium text-stone-700 mb-1">Account Type</label>
+              <select value={payment.bank_account_type} onChange={(e) => setPayment({ ...payment, bank_account_type: e.target.value })} className="input-field"><option value="Savings">Savings</option><option value="Checking">Checking</option></select></div>
+            {field("Account Name", payment.bank_account_name, (v) => setPayment({ ...payment, bank_account_name: v }))}
+            {field("Account Number", payment.bank_account_number, (v) => setPayment({ ...payment, bank_account_number: v }))}
+          </div>
+          <div className="card p-6">
+            <h2 className="text-xl font-bold flex items-center gap-2 mb-3"><DollarSign className="w-5 h-5 text-[#c17817]" />Cash on Delivery</h2>
+            <label className="flex items-center gap-3 p-4 bg-[#f5e6d3] rounded-lg cursor-pointer">
+              <input type="checkbox" checked={!!payment.cod_available} onChange={(e) => setPayment({ ...payment, cod_available: e.target.checked })} className="w-5 h-5" />
+              <span className="text-sm font-medium text-stone-700">Enable Cash on Delivery (checkout blocks cash orders when this is off)</span>
+            </label>
+          </div>
         </div>
       </div>
     </div>

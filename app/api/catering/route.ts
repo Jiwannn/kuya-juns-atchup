@@ -1,28 +1,33 @@
-import { sql } from "@vercel/postgres";
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import sql from "@/lib/db/neon";
+import { getCurrentUser, dbErrorResponse } from "@/lib/auth";
 
+// POST -> CALL txn_submit_catering_inquiry (uses fn_is_catering_date_available inside)
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession();
-    const body = await request.json();
-    const { name, email, phone, event_type, event_date, estimated_guests, budget_range, message } = body;
-    const userId = session?.user?.id || null;
-
+    const me = await getCurrentUser();
+    const b = await request.json();
     const result = await sql`
-      INSERT INTO catering_inquiries (name, email, phone, event_type, event_date, estimated_guests, budget_range, message, user_id)
-      VALUES (${name}, ${email}, ${phone}, ${event_type}, ${event_date}, ${estimated_guests}, ${budget_range}, ${message}, ${userId})
-      RETURNING id
-    `;
+      CALL txn_submit_catering_inquiry(
+        ${me?.id ?? null}::int, ${b.name}::varchar, ${b.email}::varchar, ${b.phone}::varchar,
+        ${b.event_type}::varchar, ${b.event_date}::date, ${parseInt(b.estimated_guests)}::int,
+        ${b.budget_range || ""}::varchar, ${b.message || null}::text, NULL::int)`;
+    return NextResponse.json({ success: true, id: result[0]?.p_inquiry_id });
+  } catch (error: any) {
+    console.error("txn_submit_catering_inquiry failed:", error);
+    const { message, status } = dbErrorResponse(error);
+    return NextResponse.json({ error: message }, { status });
+  }
+}
 
-    await sql`
-      INSERT INTO notifications (type, title, message, reference_id, user_id)
-      VALUES ('catering', 'New Catering Inquiry', ${`From: ${name} - ${event_type} for ${estimated_guests} guests`}, ${result.rows[0].id}, ${userId})
-    `;
-
-    return NextResponse.json({ success: true });
+// GET -> list for admin/staff (used by /admin/catering)
+export async function GET() {
+  try {
+    const me = await getCurrentUser();
+    if (!me?.isStaff) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    const rows = await sql`SELECT * FROM catering_inquiries ORDER BY created_at DESC`;
+    return NextResponse.json(rows);
   } catch (error) {
-    console.error("Error saving catering inquiry:", error);
-    return NextResponse.json({ error: "Failed to submit inquiry" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch inquiries" }, { status: 500 });
   }
 }

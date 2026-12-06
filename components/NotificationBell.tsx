@@ -1,57 +1,100 @@
 "use client";
 
-import { useEffect } from "react";
-import toast from "react-hot-toast";
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { Bell, CheckCheck } from "lucide-react";
+import { useNotifications } from "@/context/NotificationContext";
 
-export default function NotificationToast() {
+const OWNER_EMAILS = ["febiemosura983@gmail.com", "superadmin@gmail.com"];
+
+function timeAgo(dateString: string) {
+  const mins = Math.floor((Date.now() - new Date(dateString + "Z").getTime()) / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+export default function NotificationBell() {
   const { data: session } = useSession();
-  const userEmail = session?.user?.email;
-  const isOwner = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com";
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  const role = (session?.user as any)?.role;
+  const isStaff = role === "admin" || role === "staff" || OWNER_EMAILS.includes(session?.user?.email || "");
 
   useEffect(() => {
-    if (!isOwner) return;
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
 
-    const fetchAndToast = async () => {
-      try {
-        const response = await fetch("/api/notifications");
-        if (!response.ok) return;
-        
-        const notifications = await response.json();
-        
-        notifications.forEach((notif: any) => {
-          if (notif.is_read) return;
+  if (!session) return null;
 
-          const emoji = notif.type === 'new_order' ? '🛒' : 
-                       notif.type === 'contact' ? '✉️' : 
-                       notif.type === 'catering' ? '🎉' : '🔔';
+  const linkFor = (n: any) => {
+    if (!isStaff) return n.reference_id ? `/orders/${n.reference_id}/receipt` : "/orders";
+    switch (n.type) {
+      case "new_order": return `/admin/orders/${n.reference_id}`;
+      case "contact": return "/admin/messages";
+      case "catering": return "/admin/catering";
+      case "new_review": return "/admin/reviews";
+      default: return "/admin/notifications";
+    }
+  };
 
-          const bgColor = notif.type === 'new_order' ? '#ecfdf5' : 
-                         notif.type === 'contact' ? '#eff6ff' : 
-                         notif.type === 'catering' ? '#faf5ff' : '#fffbeb';
+  const onClick = async (n: any) => {
+    setOpen(false);
+    await markAsRead(n.id);
+    router.push(linkFor(n));
+  };
 
-          toast(notif.message, {
-            icon: emoji,
-            duration: 6000,
-            position: 'top-right',
-            style: { backgroundColor: bgColor, border: '1px solid #e5e7eb', color: '#1f2937' },
-          });
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen(!open)} className="relative p-1" aria-label="Notifications">
+        <Bell className="w-6 h-6" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full min-w-[20px] h-5 px-1 flex items-center justify-center font-bold">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
+      </button>
 
-          fetch("/api/notifications", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: notif.id }),
-          });
-        });
-      } catch (error) {
-        console.error("Error fetching notifications:", error);
-      }
-    };
-
-    fetchAndToast();
-    const interval = setInterval(fetchAndToast, 30000);
-    return () => clearInterval(interval);
-  }, [isOwner]);
-
-  return null;
+      {open && (
+        <div className="absolute right-0 mt-3 w-80 max-w-[90vw] bg-white text-stone-800 rounded-xl shadow-2xl border border-stone-200 z-50 overflow-hidden">
+          <div className="flex justify-between items-center px-4 py-3 border-b bg-stone-50">
+            <h3 className="font-semibold">Notifications</h3>
+            {unreadCount > 0 && (
+              <button onClick={markAllAsRead} className="text-xs text-[#c17817] flex items-center gap-1 hover:underline">
+                <CheckCheck className="w-4 h-4" />Mark all read
+              </button>
+            )}
+          </div>
+          <div className="max-h-96 overflow-y-auto">
+            {notifications.length === 0 ? (
+              <div className="p-8 text-center text-stone-500 text-sm">
+                <Bell className="w-8 h-8 mx-auto mb-2 text-stone-300" />No new notifications
+              </div>
+            ) : notifications.slice(0, 15).map((n) => (
+              <button key={n.id} onClick={() => onClick(n)} className="w-full text-left px-4 py-3 border-b hover:bg-orange-50 flex gap-3">
+                <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${n.is_read ? "bg-stone-300" : "bg-[#c17817]"}`} />
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold">{n.title}</span>
+                  <span className="block text-xs text-stone-600">{n.message}</span>
+                  <span className="block text-xs text-stone-400 mt-1">{timeAgo(n.created_at)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <button onClick={() => { setOpen(false); router.push(isStaff ? "/admin/notifications" : "/orders"); }}
+            className="w-full py-2 text-sm text-[#c17817] hover:bg-stone-50">
+            {isStaff ? "View all notifications" : "View my orders"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

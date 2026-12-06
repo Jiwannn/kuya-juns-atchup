@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, Users, DollarSign, Send } from "lucide-react";
+import { Calendar, Users, Wallet, Send } from "lucide-react";
 
 export default function CateringPage() {
   const [formData, setFormData] = useState({
@@ -16,10 +16,13 @@ export default function CateringPage() {
   });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [dateOk, setDateOk] = useState(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
 
     try {
       const response = await fetch("/api/catering", {
@@ -40,6 +43,9 @@ export default function CateringPage() {
           budget_range: "",
           message: ""
         });
+      } else {
+        const d = await response.json();
+        setError(d.error || "Failed to submit");
       }
     } catch (error) {
       console.error("Error submitting catering inquiry:", error);
@@ -69,7 +75,7 @@ export default function CateringPage() {
             <p className="text-sm text-gray-600">Book in advance</p>
           </div>
           <div className="bg-white p-4 rounded-lg shadow text-center">
-            <DollarSign className="w-8 h-8 text-orange-600 mx-auto mb-2" />
+            <Wallet className="w-8 h-8 text-orange-600 mx-auto mb-2" />
             <h3 className="font-semibold">Competitive Pricing</h3>
             <p className="text-sm text-gray-600">Customized packages</p>
           </div>
@@ -152,7 +158,14 @@ export default function CateringPage() {
                   <input
                     type="date"
                     value={formData.event_date}
-                    onChange={(e) => setFormData({...formData, event_date: e.target.value})}
+                    onChange={async (e) => {
+                      setFormData({ ...formData, event_date: e.target.value });
+                      if (e.target.value) {
+                        const r = await fetch(`/api/catering/availability?date=${e.target.value}`);
+                        const d = await r.json();
+                        setDateOk(d.available !== false);
+                      }
+                    }}
                     className="input-field"
                     required
                   />
@@ -197,9 +210,12 @@ export default function CateringPage() {
                 />
               </div>
 
+              {!dateOk && <p className="text-red-600 text-sm">This date is fully booked or in the past.</p>}
+              {error && <p className="text-red-600 text-sm">{error}</p>}
+
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !dateOk}
                 className="w-full bg-orange-600 text-white py-3 rounded-lg hover:bg-orange-700 transition flex items-center justify-center gap-2 disabled:bg-orange-300 text-lg font-semibold"
               >
                 {loading ? "Submitting..." : (

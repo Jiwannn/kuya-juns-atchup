@@ -17,7 +17,7 @@ interface Order {
 }
 
 export default function AdminOrders() {
-  const { data: session, status } = useSession();
+  const { data: session } = useSession();
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,6 +26,7 @@ export default function AdminOrders() {
   const userEmail = session?.user?.email;
   const userRole = (session?.user as any)?.role;
   const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+  const isStaff = isAdmin || userRole === 'staff';
 
   useEffect(() => {
     if (status === "unauthenticated") { router.push("/auth/signin"); }
@@ -37,7 +38,7 @@ export default function AdminOrders() {
       const url = filter === "all" ? "/api/orders" : `/api/orders?status=${filter}`;
       const response = await fetch(url);
       const data = await response.json();
-      setOrders(data);
+      setOrders(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Error fetching orders:", error);
     } finally {
@@ -47,25 +48,38 @@ export default function AdminOrders() {
 
   const updateOrderStatus = async (id: number, status: string) => {
     try {
-      await fetch(`/api/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+      const res = await fetch(`/api/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+      if (!res.ok) { const d = await res.json(); alert(d.error); }
       fetchOrders();
     } catch (error) { console.error("Error updating order:", error); }
   };
 
-  if (!isAdmin) return <div>Access Denied</div>;
-  if (loading) return <div>Loading...</div>;
+  const nextStatuses: Record<string, string[]> = {
+    pending: ["processing", "cancelled"],
+    processing: ["completed", "cancelled"],
+    completed: [],
+    cancelled: [],
+  };
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  if (!isStaff) return <div className="p-10 text-red-600 font-bold">Access Denied</div>;
+  if (loading) return <div className="p-10">Loading...</div>;
 
   return (
     <div>
-      <h1 className="section-title">Manage Orders</h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold text-stone-800">Manage Orders</h1>
+      </div>
+
       <div className="card p-4 mb-6">
         <div className="flex gap-2">
           {["all", "pending", "processing", "completed"].map(f => (
-            <button key={f} onClick={() => setFilter(f)} className={`px-4 py-2 rounded-lg ${filter === f ? "bg-[#c17817] text-white" : "bg-stone-100"}`}>{f.charAt(0).toUpperCase() + f.slice(1)}</button>
+            <button key={f} onClick={() => setFilter(f)} className={`px-4 py-2 rounded-lg ${filter === f ? "bg-[#c17817] text-white" : "bg-stone-100"}`}>{cap(f)}</button>
           ))}
         </div>
       </div>
-      <div className="card overflow-hidden">
+      
+      <div className="card overflow-hidden bg-white shadow-sm rounded-lg">
         <table className="w-full">
           <thead className="bg-[#f5e6d3]">
             <tr>
@@ -79,13 +93,25 @@ export default function AdminOrders() {
                 <td className="px-6 py-4">{order.customer_name}</td>
                 <td className="px-6 py-4">₱{Number(order.total_amount).toFixed(2)}</td>
                 <td className="px-6 py-4">
-                  <select value={order.status} onChange={(e) => updateOrderStatus(order.id, e.target.value)} className={`px-2 py-1 rounded text-sm ${order.status === 'pending' ? 'bg-amber-100 text-amber-800' : order.status === 'processing' ? 'bg-blue-100 text-blue-800' : order.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-800'}`}>
-                    <option value="pending">Pending</option><option value="processing">Processing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+                  <select
+                    value={order.status}
+                    onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                    disabled={nextStatuses[order.status]?.length === 0}
+                    className={`px-2 py-1 rounded text-sm ${order.status === 'pending' ? 'bg-amber-100 text-amber-800' : order.status === 'processing' ? 'bg-blue-100 text-blue-800' : order.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-800'}`}
+                  >
+                    <option value={order.status}>{cap(order.status)}</option>
+                    {nextStatuses[order.status]?.map(s => (
+                      <option key={s} value={s}>{cap(s)}</option>
+                    ))}
                   </select>
                 </td>
                 <td className="px-6 py-4"><span className={`badge ${order.payment_status === 'paid' ? 'badge-success' : order.payment_status === 'pending' ? 'badge-warning' : 'badge-error'}`}>{order.payment_status}</span></td>
                 <td className="px-6 py-4">{new Date(order.created_at).toLocaleDateString()}</td>
-                <td className="px-6 py-4"><Link href={`/admin/orders/${order.id}`} className="p-2 text-blue-600 hover:bg-blue-50 rounded inline-block"><Eye className="w-5 h-5" /></Link></td>
+                <td className="px-6 py-4">
+                  <div className="flex items-center">
+                    <Link href={`/admin/orders/${order.id}`} className="p-2 text-blue-600 hover:bg-blue-50 rounded inline-block"><Eye className="w-5 h-5" /></Link>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

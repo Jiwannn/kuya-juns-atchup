@@ -16,7 +16,12 @@ export default function Navbar() {
 
   const userEmail = session?.user?.email;
   const userRole = (session?.user as any)?.role;
-  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+  
+  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === "admin";
+  const isStaff = isAdmin || userRole === "staff";
+  
+  const panelLabel = isAdmin ? "Admin Panel" : "Staff Panel";
+  const panelHref = isAdmin ? "/admin" : "/admin/staff";
 
   const handleLogout = async () => {
     await signOut({ redirect: false });
@@ -41,15 +46,17 @@ export default function Navbar() {
             <Link href="/" className="hover:text-[#c17817] transition">Home</Link>
             <Link href="/menu" className="hover:text-[#c17817] transition">Menu</Link>
             <Link href="/catering" className="hover:text-[#c17817] transition">Catering</Link>
-            <Link href="/contact" className="hover:text-[#c17817] transition">Contact</Link>
             
-            {isAdmin && (
-              <Link href="/admin" className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm">
+            {/* Changed to /#contact */}
+            <Link href="/#contact" className="hover:text-[#c17817] transition">Contact</Link>
+
+            {session && isStaff && (
+              <Link href={panelHref} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm font-semibold hover:bg-[#a06815] transition">
                 <ChefHat className="w-4 h-4" />
-                Admin
+                {panelLabel}
               </Link>
             )}
-            
+
             <button onClick={toggleCart} className="relative">
               <ShoppingCart className="w-6 h-6" />
               {totalItems > 0 && (
@@ -100,17 +107,19 @@ export default function Navbar() {
               <Link href="/" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Home</Link>
               <Link href="/menu" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Menu</Link>
               <Link href="/catering" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Catering</Link>
-              <Link href="/contact" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Contact</Link>
               
-              {isAdmin && (
-                <Link href="/admin" className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm w-fit">
+              {/* Changed to /#contact */}
+              <Link href="/#contact" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Contact</Link>
+
+              {session && isStaff && (
+                <Link href={panelHref} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm font-semibold w-fit" onClick={() => setIsMobileMenuOpen(false)}>
                   <ChefHat className="w-4 h-4" />
-                  Admin
+                  {panelLabel}
                 </Link>
               )}
-              
+
               {session ? (
-                <button onClick={handleLogout} className="text-left">Sign Out</button>
+                <button onClick={handleLogout} className="text-left text-red-400">Sign Out</button>
               ) : (
                 <Link href="/auth/signin">Sign In</Link>
               )}

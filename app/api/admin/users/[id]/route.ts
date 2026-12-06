@@ -1,18 +1,27 @@
 import { NextResponse } from "next/server";
 import sql from "@/lib/db/neon";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   try {
+    const me = await getCurrentUser();
+    
+    // CRITICAL: Only Admin/Owner can change roles. Staff gets a 403 Forbidden.
+    if (!me?.isAdmin) {
+      return NextResponse.json(
+        { error: "Forbidden: Only administrators can change user roles." },
+        { status: 403 }
+      );
+    }
+
     const { role } = await request.json();
     const userId = params.id;
 
-    console.log(`🔄 Attempting to update user ${userId} to role: ${role}`);
-
     // Validate role
-    if (!role || !['admin', 'customer'].includes(role)) {
+    if (!role || !['admin', 'staff', 'customer'].includes(role)) {
       return NextResponse.json(
         { error: "Invalid role" },
         { status: 400 }
@@ -33,8 +42,6 @@ export async function PATCH(
         { status: 404 }
       );
     }
-
-    console.log(`✅ User ${userId} updated to role: ${role}`);
 
     return NextResponse.json({ 
       success: true, 

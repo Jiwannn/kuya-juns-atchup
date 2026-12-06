@@ -48,8 +48,21 @@ export default function AdminUsers() {
     try { const response = await fetch(`/api/admin/users/${userId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: newRole }) }); const data = await response.json(); if (response.ok) { setUsers(prevUsers => prevUsers.map(user => user.id === userId ? { ...user, role: newRole } : user)); setSuccessMessage(`User role updated to ${newRole}`); setUpdateCounter(prev => prev + 1); } else { setError(data.error || "Failed to update"); } } catch (error) { setError("Error updating role"); } finally { setUpdatingRole(null); }
   };
 
-  const getRoleBadgeColor = (role: string) => { switch(role) { case 'owner': return 'bg-purple-100 text-purple-800'; case 'admin': return 'bg-amber-100 text-amber-800'; case 'customer': return 'bg-emerald-100 text-emerald-800'; default: return 'bg-stone-100 text-stone-800'; } };
-  const getRoleIcon = (role: string) => { if (role === 'owner') return <Crown className="w-4 h-4 text-purple-600" />; if (role === 'admin') return <Shield className="w-4 h-4 text-amber-600" />; return <UserCog className="w-4 h-4 text-emerald-600" />; };
+  const getRoleBadgeColor = (role: string) => {
+    switch(role) {
+      case 'owner':    return 'bg-purple-100 text-purple-800';
+      case 'admin':    return 'bg-amber-100 text-amber-800';
+      case 'staff':    return 'bg-blue-100 text-blue-800';
+      case 'customer': return 'bg-emerald-100 text-emerald-800';
+      default:         return 'bg-stone-100 text-stone-800';
+    }
+  };
+  const getRoleIcon = (role: string) => {
+    if (role === 'owner') return <Crown className="w-4 h-4 text-purple-600" />;
+    if (role === 'admin') return <Shield className="w-4 h-4 text-amber-600" />;
+    if (role === 'staff') return <UserCog className="w-4 h-4 text-blue-600" />;
+    return <UserCog className="w-4 h-4 text-emerald-600" />;
+  };
   const formatDate = (dateString: string) => new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
   const isProtected = (email: string) => PROTECTED_EMAILS.includes(email);
   const isCurrentUser = (email: string) => email === session?.user?.email;
@@ -76,7 +89,7 @@ export default function AdminUsers() {
                <td className="px-6 py-4"><div className="flex items-center gap-2">{getRoleIcon(user.role)}<span className={`badge ${getRoleBadgeColor(user.role)}`}>{user.role}</span></div></td>
                <td className="px-6 py-4"><span className="badge">{user.provider || 'credentials'}</span></td>
                <td className="px-6 py-4 text-sm text-stone-600"><Calendar className="w-4 h-4 inline mr-1 text-stone-400" />{formatDate(user.created_at)}</td>
-               <td className="px-6 py-4">{!protected_user ? <select key={`select-${user.id}-${user.role}-${updateCounter}`} value={user.role} onChange={(e) => handleRoleChange(user.id, e.target.value, user.email)} disabled={updatingRole === user.id || current_user} className={`px-3 py-1 rounded-full text-sm font-medium border-0 cursor-pointer ${getRoleBadgeColor(user.role)} ${updatingRole === user.id ? 'opacity-50' : ''} ${current_user ? 'cursor-not-allowed opacity-50' : 'hover:opacity-80'}`}><option value="customer">Customer</option><option value="admin">Admin</option></select> : <span className="text-sm text-stone-400 italic"><Shield className="w-4 h-4 inline" /> Protected</span>}{updatingRole === user.id && <div className="w-4 h-4 border-2 border-[#c17817] border-t-transparent rounded-full animate-spin mt-1"></div>}</td>
+               <td className="px-6 py-4">{!protected_user ? <select key={`select-${user.id}-${user.role}-${updateCounter}`} value={user.role} onChange={(e) => handleRoleChange(user.id, e.target.value, user.email)} disabled={updatingRole === user.id || current_user} className={`px-3 py-1 rounded-full text-sm font-medium border-0 cursor-pointer ${getRoleBadgeColor(user.role)} ${updatingRole === user.id ? 'opacity-50' : ''} ${current_user ? 'cursor-not-allowed opacity-50' : 'hover:opacity-80'}`}><option value="customer">Customer</option><option value="staff">Staff</option><option value="admin">Admin</option></select> : <span className="text-sm text-stone-400 italic"><Shield className="w-4 h-4 inline" /> Protected</span>}{updatingRole === user.id && <div className="w-4 h-4 border-2 border-[#c17817] border-t-transparent rounded-full animate-spin mt-1"></div>}</td>
              </tr>
            );
          })}

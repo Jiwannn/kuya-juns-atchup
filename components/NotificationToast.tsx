@@ -4,12 +4,19 @@ import { useEffect } from "react";
 import toast from "react-hot-toast";
 import { useSession } from "next-auth/react";
 
+const OWNER_EMAILS = ["febiemosura983@gmail.com", "superadmin@gmail.com"];
+
 export default function NotificationToast() {
   const { data: session } = useSession();
-  const isOwner = session?.user?.email === "febiemosura983@gmail.com";
+  
+  const userEmail = session?.user?.email;
+  const userRole = (session?.user as any)?.role;
+  
+  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === "admin";
+  const isStaff = isAdmin || userRole === "staff";
 
   useEffect(() => {
-    if (!isOwner) return;
+    if (!isStaff) return; // Only run for Admin or Staff
 
     const fetchAndToast = async () => {
       try {
@@ -18,6 +25,9 @@ export default function NotificationToast() {
         
         const notifications = await response.json();
         
+        // Safety check in case the API returns an error object
+        if (!Array.isArray(notifications)) return;
+
         notifications.forEach((notif: any) => {
           if (notif.is_read) return;
 
@@ -55,7 +65,7 @@ export default function NotificationToast() {
     fetchAndToast();
     const interval = setInterval(fetchAndToast, 30000);
     return () => clearInterval(interval);
-  }, [isOwner]);
+  }, [isStaff]);
 
   return null;
 }

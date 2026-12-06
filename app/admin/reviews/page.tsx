@@ -38,27 +38,48 @@ export default function AdminReviews() {
 
   const fetchReviews = async () => {
     try {
-      setLoading(true); setError(null);
+      setLoading(true);
+      setError(null);
+
       const statusParam = filter === 'all' ? '' : `?status=${filter}`;
-      const url = `/api/admin/reviews${statusParam}`;
-      const response = await fetch(url);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Failed to fetch reviews");
+      const response = await fetch(`/api/admin/reviews${statusParam}`);
+
+      const text = await response.text();
+      if (!response.ok) throw new Error(text || `HTTP ${response.status}`);
+      if (!text) { setReviews([]); return; }
+
+      const data = JSON.parse(text);
       setReviews(data.reviews || []);
     } catch (error) {
       console.error("Error fetching reviews:", error);
       setError(error instanceof Error ? error.message : "Failed to load reviews");
-    } finally { setLoading(false); setRefreshing(false); }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   };
 
   const handleApprove = async (id: number) => {
-    setProcessingId(id); setError(null);
+    setProcessingId(id);
+    setError(null);
     try {
-      const response = await fetch(`/api/admin/reviews/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_approved: true }) });
-      const data = await response.json();
-      if (response.ok) { fetchReviews(); } else { setError(data.error || "Failed to approve review"); }
-    } catch (error) { setError("Error approving review"); }
-    finally { setProcessingId(null); }
+      const response = await fetch(`/api/admin/reviews/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_approved: true }),
+      });
+      const text = await response.text();
+      if (response.ok) {
+        fetchReviews();
+      } else {
+        const data = text ? JSON.parse(text) : {};
+        setError(data.error || "Failed to approve review");
+      }
+    } catch (error) {
+      setError("Error approving review");
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const handleDelete = async (id: number) => {
@@ -66,9 +87,18 @@ export default function AdminReviews() {
     setProcessingId(id);
     try {
       const response = await fetch(`/api/admin/reviews/${id}`, { method: "DELETE" });
-      if (response.ok) { fetchReviews(); } else { const data = await response.json(); setError(data.error || "Failed to delete review"); }
-    } catch (error) { setError("Error deleting review"); }
-    finally { setProcessingId(null); }
+      const text = await response.text();
+      if (response.ok) {
+        fetchReviews();
+      } else {
+        const data = text ? JSON.parse(text) : {};
+        setError(data.error || "Failed to delete review");
+      }
+    } catch (error) {
+      setError("Error deleting review");
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   const handleRefresh = () => { setRefreshing(true); fetchReviews(); };

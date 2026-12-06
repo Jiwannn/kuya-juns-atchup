@@ -1,84 +1,51 @@
-import { sql } from "@vercel/postgres";
 import { NextResponse } from "next/server";
+import sql from "@/lib/db/neon";
+import { getCurrentUser, dbErrorResponse } from "@/lib/auth";
 
+// POST /api/orders  -> CALL txn_place_order(...)   (TRANSACTION + trigger + function)
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const {
-      fullName,
-      email,
-      phone,
-      address,
-      deliveryDate,
-      deliveryTime,
-      specialInstructions,
-      items,
-      totalAmount,
-      paymentMethod,
-      userId
-    } = body;
+    const me = await getCurrentUser(); // may be null (guest checkout)
+    const b = await request.json();
+    const items = (b.items || []).map((i: any) => ({ product_id: i.id, quantity: i.quantity }));
 
-    // Generate unique order number
-    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-
-    // Insert order
-    const orderResult = await sql`
-      INSERT INTO orders (
-        user_id, order_number, total_amount, payment_method, 
-        delivery_address, delivery_date, delivery_time, special_instructions
-      ) VALUES (
-        ${userId || null}, ${orderNumber}, ${totalAmount}, ${paymentMethod},
-        ${address}, ${deliveryDate}, ${deliveryTime}, ${specialInstructions}
-      ) RETURNING id
+    // total, unit prices and availability are decided by the DATABASE, not the browser
+    const result = await sql`
+      CALL txn_place_order(
+        ${me?.id ?? null}::int, ${b.fullName}::varchar, ${b.phone || null}::varchar, ${b.email || null}::varchar,
+        ${b.address}::text,
+        ${b.deliveryDate}::date, ${b.deliveryTime}::time, ${b.specialInstructions || null}::text,
+        ${b.paymentMethod}::varchar, ${JSON.stringify(items)}::jsonb, NULL::int, NULL::varchar)
     `;
-
-    const orderId = orderResult.rows[0].id;
-
-    // Insert order items
-    for (const item of items) {
-      await sql`
-        INSERT INTO order_items (order_id, product_id, quantity, price, subtotal)
-        VALUES (${orderId}, ${item.id}, ${item.quantity}, ${item.price}, ${item.price * item.quantity})
-      `;
-    }
-
-    // Create notification for owner
-    await sql`
-      INSERT INTO notifications (type, title, message, reference_id)
-      VALUES (
-        'new_order', 
-        'New Order Received', 
-        ${`Order #${orderNumber} from ${fullName} - ₱${totalAmount}`},
-        ${orderId}
-      )
-    `;
-
-    return NextResponse.json({ success: true, orderId, orderNumber });
-  } catch (error) {
-    console.error("Error creating order:", error);
-    return NextResponse.json({ error: "Failed to create order" }, { status: 500 });
+    const row = result[0] || {};
+    return NextResponse.json({ success: true, orderId: row.p_order_id, orderNumber: row.p_order_number });
+  } catch (error: any) {
+    console.error("txn_place_order failed:", error);
+    const { message, status } = dbErrorResponse(error);
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
+// GET /api/orders?status=pending  -> admins/staff see all; customers see only their own
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const status = searchParams.get("status");
+    const me = await getCurrentUser();
+    if (!me) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const status = new URL(request.url).searchParams.get("status");
 
-    let query = `
-      SELECT o.*, u.name as customer_name, u.email as customer_email
-      FROM orders o
-      LEFT JOIN users u ON o.user_id = u.id
+    const rows = await sql`
+      SELECT o.*, COALESCE(o.contact_name, u.name, 'Guest') AS customer_name, COALESCE(o.contact_email, u.email) AS customer_email,
+             COALESCE((SELECT json_agg(json_build_object(
+                 'id', oi.id, 'product_name', COALESCE(p.name, '(removed product)'),
+                 'quantity', oi.quantity, 'price', oi.price, 'subtotal', oi.subtotal))
+               FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id
+               WHERE oi.order_id = o.id), '[]'::json) AS items
+      FROM orders o LEFT JOIN users u ON u.id = o.user_id
+      WHERE (${status}::text IS NULL OR o.status = ${status}::text)
+        AND (${me.isStaff}::boolean OR o.user_id = ${me.id}::int)
+      ORDER BY o.created_at DESC
     `;
-
-    if (status) {
-      query += ` WHERE o.status = '${status}'`;
-    }
-
-    query += " ORDER BY o.created_at DESC";
-
-    const result = await sql.query(query);
-    return NextResponse.json(result.rows);
+    return NextResponse.json(rows);
   } catch (error) {
     console.error("Error fetching orders:", error);
     return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });

@@ -5,48 +5,42 @@ import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import Navbar from "./Navbar";
 import CartSidebar from "./CartSidebar";
+import Footer from "./Footer";
 
-export default function ClientLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const [mounted, setMounted] = useState(false);
-  
-  useEffect(() => {
-    setMounted(true);
-    // Debug: Log the current pathname
-    console.log("Current pathname:", pathname);
-  }, [pathname]);
-  
-  // Check for all pages that should NOT show the navbar
+
+  useEffect(() => { setMounted(true); }, []);
+
   const isAuthPage = pathname?.startsWith("/auth/") || false;
-  const isAdminPage = pathname?.startsWith("/admin/") || false;
+  const isAdminPage = pathname === "/admin" || pathname?.startsWith("/admin/") || false;
   const isDashboardPage = pathname === "/dashboard" || pathname?.startsWith("/dashboard/") || false;
   
-  // Debug: Log the checks
-  console.log("Path checks:", { isAuthPage, isAdminPage, isDashboardPage, hasSession: !!session });
-  
-  // Only show navbar on regular pages when logged in (not on auth, admin, or dashboard)
-  const showNavbar = !isAuthPage && !isAdminPage && !isDashboardPage && !!session;
-  
-  console.log("Show navbar:", showNavbar);
+  // Add any page here where you DON'T want the footer
+  const hideFooter = isAuthPage || isAdminPage || pathname === "/checkout"; 
 
-  if (!mounted) {
-    return null;
+  const showNavbar = !isAuthPage && !isAdminPage && !isDashboardPage && !!session;
+
+  if (!mounted) return null;
+
+  if (isAdminPage) {
+    return <>{children}</>;
   }
 
   return (
-    <>
+    <div className="flex flex-col min-h-screen">
       {showNavbar && <Navbar />}
-      <div className={`${showNavbar ? "flex" : "w-full"} overflow-x-hidden`}>
+      
+      <div className={`flex-1 ${showNavbar ? "flex" : "w-full"} overflow-x-hidden`}>
         <main className="flex-1 w-full max-w-full overflow-x-hidden">
           {children}
         </main>
         {showNavbar && <CartSidebar />}
       </div>
-    </>
+
+      {!hideFooter && <Footer />}
+    </div>
   );
 }

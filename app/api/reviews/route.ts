@@ -1,120 +1,77 @@
 import { NextResponse } from "next/server";
 import sql from "@/lib/db/neon";
+import { getCurrentUser } from "@/lib/auth";
 
-export async function GET(request: Request) {
+// POST: Submit a review (goes to moderation queue)
+export async function POST(req: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const productId = searchParams.get('productId');
-    
-    console.log("📡 Fetching reviews. Product ID:", productId || "all");
-
-    // Get all approved reviews - using proper tagged template literals
-    let reviewsQuery;
-    if (productId) {
-      reviewsQuery = await sql`
-        SELECT 
-          r.id,
-          r.product_id,
-          r.rating,
-          r.review,
-          r.created_at,
-          COALESCE(u.name, 'Anonymous') as user_name
-        FROM reviews r
-        LEFT JOIN users u ON r.user_id = u.id
-        WHERE r.is_approved = true AND r.product_id = ${productId}
-        ORDER BY r.created_at DESC
-      `;
-    } else {
-      reviewsQuery = await sql`
-        SELECT 
-          r.id,
-          r.product_id,
-          r.rating,
-          r.review,
-          r.created_at,
-          COALESCE(u.name, 'Anonymous') as user_name
-        FROM reviews r
-        LEFT JOIN users u ON r.user_id = u.id
-        WHERE r.is_approved = true
-        ORDER BY r.created_at DESC
-      `;
+    const me = await getCurrentUser();
+    if (!me?.id) {
+      return NextResponse.json({ error: "You must be signed in to review" }, { status: 401 });
     }
 
-    const reviews = reviewsQuery;
-    console.log(`✅ Found ${reviews.length} approved reviews`);
+    const body = await req.json();
+    const productId = Number(body.product_id);
+    const orderId = body.order_id != null ? Number(body.order_id) : null;
+    const rating = Number(body.rating);
+    const reviewText = (body.review ?? "").toString().trim();
 
-    // Get average ratings for all products
-    const avgRatings = await sql`
-      SELECT 
-        product_id,
-        COALESCE(AVG(rating), 0) as average_rating,
-        COUNT(*) as total_reviews
-      FROM reviews
-      WHERE is_approved = true
-      GROUP BY product_id
+    if (!Number.isInteger(productId) || productId <= 0) {
+      return NextResponse.json({ error: "Invalid product" }, { status: 400 });
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return NextResponse.json({ error: "Rating must be 1–5" }, { status: 400 });
+    }
+    if (reviewText.length > 1000) {
+      return NextResponse.json({ error: "Review too long (max 1000 chars)" }, { status: 400 });
+    }
+
+    // user_id comes from the session — never from the client
+    await sql`
+      INSERT INTO reviews (user_id, product_id, order_id, rating, review, is_approved)
+      VALUES (${me.id}, ${productId}, ${orderId}, ${rating}, ${reviewText}, FALSE)
     `;
 
-    return NextResponse.json({
-      reviews: reviews,
-      averageRatings: avgRatings
-    });
-  } catch (error) {
-    console.error("❌ Error fetching reviews:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch reviews", details: String(error) },
-      { status: 500 }
-    );
-  }
-}
-
-export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const { user_id, product_id, order_id, rating, review } = body;
-
-    console.log("📝 Submitting review:", { user_id, product_id, rating });
-
-    // Check if user already reviewed this product
-    const existing = await sql`
-      SELECT id FROM reviews 
-      WHERE user_id = ${user_id} AND product_id = ${product_id}
-    `;
-
-    if (existing.length > 0) {
+    return NextResponse.json({ success: true, message: "Pending admin approval" });
+  } catch (error: any) {
+    if (error?.code === "23505") {
       return NextResponse.json(
-        { error: "You have already reviewed this product" },
+        { error: "You have already reviewed this product." },
         { status: 400 }
       );
     }
+    console.error("❌ Error submitting review:", error);
+    return NextResponse.json({ error: "Failed to submit review" }, { status: 500 });
+  }
+}
 
-    const result = await sql`
-      INSERT INTO reviews (user_id, product_id, order_id, rating, review, is_approved, created_at)
-      VALUES (${user_id}, ${product_id}, ${order_id || null}, ${rating}, ${review}, false, NOW())
-      RETURNING id
-    `;
+// GET: Fetch approved reviews, optionally filtered by ?product_id=
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const productId = searchParams.get("product_id");
 
-    // Create notification for admin
-    await sql`
-      INSERT INTO notifications (type, title, message, reference_id, created_at)
-      VALUES (
-        'new_review',
-        'New Product Review',
-        ${`New ${rating}-star review submitted for approval`},
-        ${result[0].id},
-        NOW()
-      )
-    `;
+    const reviews = productId
+      ? await sql`
+          SELECT r.id, r.rating, COALESCE(r.review,'') AS review, r.created_at,
+                 COALESCE(u.name,'Anonymous') AS user_name
+          FROM reviews r
+          LEFT JOIN users u ON u.id = r.user_id
+          WHERE r.is_approved = TRUE AND r.product_id = ${parseInt(productId,10)}
+          ORDER BY r.created_at DESC
+        `
+      : await sql`
+          SELECT r.id, r.rating, COALESCE(r.review,'') AS review, r.created_at,
+                 COALESCE(u.name,'Anonymous') AS user_name
+          FROM reviews r
+          LEFT JOIN users u ON u.id = r.user_id
+          WHERE r.is_approved = TRUE
+          ORDER BY r.created_at DESC
+        `;
 
-    return NextResponse.json({ 
-      success: true, 
-      id: result[0].id,
-      message: "Review submitted for approval" 
-    });
+    return NextResponse.json({ reviews });
   } catch (error) {
-    console.error("❌ Error creating review:", error);
-    return NextResponse.json(
-      { error: "Failed to submit review" },
-      { status: 500 }
-    );
+    console.error("❌ Error fetching reviews:", error);
+    return NextResponse.json({ error: "Failed to fetch reviews" }, { status: 500 });
   }
 }

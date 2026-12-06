@@ -5,8 +5,31 @@ import { useSession } from "next-auth/react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 
-interface OrderItem { id: number; product_name: string; quantity: number; price: number; subtotal: number; }
-interface Order { id: number; order_number: string; customer_name: string; customer_email: string; total_amount: number; status: string; payment_method: string; payment_status: string; delivery_address: string; delivery_date: string; delivery_time: string; special_instructions: string; created_at: string; items: OrderItem[]; }
+interface OrderItem {
+  id: number;
+  product_name: string;
+  quantity: number;
+  price: number;
+  subtotal: number;
+}
+
+interface Order {
+  id: number;
+  order_number: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string | null;
+  total_amount: number;
+  status: string;
+  payment_method: string;
+  payment_status: string;
+  delivery_address: string;
+  delivery_date: string;
+  delivery_time: string;
+  special_instructions: string;
+  created_at: string;
+  items: OrderItem[];
+}
 
 export default function OrderDetails() {
   const { data: session } = useSession();
@@ -18,9 +41,10 @@ export default function OrderDetails() {
   const userEmail = session?.user?.email;
   const userRole = (session?.user as any)?.role;
   const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
+  const isStaff = isAdmin || userRole === 'staff';
 
   useEffect(() => {
-    if (!isAdmin) { router.push("/"); return; }
+    if (!isStaff) { router.push("/"); return; }
     fetchOrder();
   }, [session, router, params.id]);
 
@@ -29,12 +53,49 @@ export default function OrderDetails() {
       const response = await fetch(`/api/orders/${params.id}`);
       const data = await response.json();
       setOrder(data);
-    } catch (error) { console.error("Error fetching order:", error); } finally { setLoading(false); }
+    } catch (error) {
+      console.error("Error fetching order:", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const updateStatus = async (status: string) => {
-    try { await fetch(`/api/orders/${params.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) }); fetchOrder(); } catch (error) { console.error("Error updating order:", error); }
+    try {
+      const res = await fetch(`/api/orders/${params.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) { const d = await res.json(); alert(d.error); }
+      fetchOrder();
+    } catch (error) { console.error("Error updating order:", error); }
   };
+
+  const updatePaymentStatus = async (payment_status: string) => {
+    try {
+      const res = await fetch(`/api/orders/${params.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payment_status }),
+      });
+      if (!res.ok) { const d = await res.json(); alert(d.error); }
+      fetchOrder();
+    } catch (error) { console.error("Error updating payment:", error); }
+  };
+
+  const nextStatuses: Record<string, string[]> = {
+    pending: ["processing", "cancelled"],
+    processing: ["completed", "cancelled"],
+    completed: [],
+    cancelled: [],
+  };
+  const paymentTransitions: Record<string, string[]> = {
+    pending: ["paid"],
+    paid: ["verified"],
+    verified: [],
+  };
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   if (loading) return <div>Loading...</div>;
   if (!order) return <div>Order not found</div>;
@@ -52,11 +113,17 @@ export default function OrderDetails() {
             <div className="space-y-3">
               {order.items.map((item) => (
                 <div key={item.id} className="flex justify-between items-center border-b pb-2">
-                  <div><p className="font-medium">{item.product_name}</p><p className="text-sm text-stone-600">Qty: {item.quantity}</p></div>
+                  <div>
+                    <p className="font-medium">{item.product_name}</p>
+                    <p className="text-sm text-stone-600">Qty: {item.quantity}</p>
+                  </div>
                   <p className="font-semibold">₱{Number(item.subtotal).toFixed(2)}</p>
                 </div>
               ))}
-              <div className="flex justify-between pt-2 text-lg font-bold"><span>Total:</span><span className="text-[#c17817]">₱{Number(order.total_amount).toFixed(2)}</span></div>
+              <div className="flex justify-between pt-2 text-lg font-bold">
+                <span>Total:</span>
+                <span className="text-[#c17817]">₱{Number(order.total_amount).toFixed(2)}</span>
+              </div>
             </div>
           </div>
           <div className="card p-6">
@@ -65,8 +132,13 @@ export default function OrderDetails() {
               <p><span className="font-medium">Name:</span> {order.customer_name}</p>
               <p><span className="font-medium">Email:</span> {order.customer_email}</p>
               <p><span className="font-medium">Address:</span> {order.delivery_address}</p>
-              <p><span className="font-medium">Delivery Date:</span> {new Date(order.delivery_date).toLocaleDateString()} at {order.delivery_time}</p>
-              {order.special_instructions && <p><span className="font-medium">Special Instructions:</span> {order.special_instructions}</p>}
+              <p>
+                <span className="font-medium">Delivery Date:</span>{" "}
+                {new Date(order.delivery_date).toLocaleDateString()} at {order.delivery_time}
+              </p>
+              {order.special_instructions && (
+                <p><span className="font-medium">Special Instructions:</span> {order.special_instructions}</p>
+              )}
             </div>
           </div>
         </div>
@@ -76,12 +148,39 @@ export default function OrderDetails() {
             <div className="space-y-3">
               <div>
                 <label className="block text-sm font-medium text-stone-700 mb-1">Status</label>
-                <select value={order.status} onChange={(e) => updateStatus(e.target.value)} className="input-field">
-                  <option value="pending">Pending</option><option value="processing">Processing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+                <select
+                  value={order.status}
+                  onChange={(e) => updateStatus(e.target.value)}
+                  disabled={nextStatuses[order.status]?.length === 0}
+                  className="input-field"
+                >
+                  <option value={order.status}>{cap(order.status)}</option>
+                  {nextStatuses[order.status]?.map(s => (
+                    <option key={s} value={s}>{cap(s)}</option>
+                  ))}
                 </select>
               </div>
+
               <div><p className="text-sm font-medium text-stone-700">Payment Method</p><p className="capitalize">{order.payment_method}</p></div>
-              <div><p className="text-sm font-medium text-stone-700">Payment Status</p><p className={`capitalize ${order.payment_status === 'paid' ? 'text-emerald-600' : 'text-amber-600'}`}>{order.payment_status}</p></div>
+
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-1">Payment Status</label>
+                <select
+                  value={order.payment_status}
+                  onChange={(e) => updatePaymentStatus(e.target.value)}
+                  disabled={
+                    paymentTransitions[order.payment_status]?.length === 0 ||
+                    order.status === "cancelled"
+                  }
+                  className="input-field"
+                >
+                  <option value={order.payment_status}>{cap(order.payment_status)}</option>
+                  {paymentTransitions[order.payment_status]?.map(s => (
+                    <option key={s} value={s}>{cap(s)}</option>
+                  ))}
+                </select>
+              </div>
+
               <div><p className="text-sm font-medium text-stone-700">Order Date</p><p>{new Date(order.created_at).toLocaleString()}</p></div>
             </div>
           </div>

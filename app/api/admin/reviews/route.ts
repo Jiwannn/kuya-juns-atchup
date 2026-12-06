@@ -4,30 +4,32 @@ import sql from "@/lib/db/neon";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status');
+    const status = searchParams.get("status");
 
     console.log("📡 Fetching reviews with status:", status);
 
-    // Simple query to get all reviews with user and product info
     const reviews = await sql`
-      SELECT 
-        r.*,
-        COALESCE(u.name, 'Anonymous') as user_name,
-        COALESCE(p.name, 'Unknown Product') as product_name
+      SELECT
+        r.id,
+        r.rating,
+        r.review,
+        r.is_approved,
+        r.created_at,
+        COALESCE(u.name, 'Anonymous')      AS user_name,
+        COALESCE(p.name, 'Unknown Product') AS product_name
       FROM reviews r
-      LEFT JOIN users u ON r.user_id = u.id
-      LEFT JOIN products p ON r.product_id = p.id
+      LEFT JOIN users u    ON u.id = r.user_id
+      LEFT JOIN products p ON p.id = r.product_id
       ORDER BY r.created_at DESC
     `;
-    
+
     console.log(`✅ Found ${reviews.length} reviews`);
 
-    // Filter in JavaScript instead of SQL to avoid syntax issues
     let filteredReviews = reviews;
-    if (status === 'pending') {
-      filteredReviews = reviews.filter(r => !r.is_approved);
-    } else if (status === 'approved') {
-      filteredReviews = reviews.filter(r => r.is_approved);
+    if (status === "pending") {
+      filteredReviews = reviews.filter((r: any) => !r.is_approved);
+    } else if (status === "approved") {
+      filteredReviews = reviews.filter((r: any) => r.is_approved);
     }
 
     return NextResponse.json({ reviews: filteredReviews });

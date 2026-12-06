@@ -2,238 +2,250 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =====================================================================
+   Kuya Jun's Atchup Sabaw - global styles
+   1. Design tokens   2. Base   3. Brand colour overrides (unchanged look)
+   4. Components      5. Utilities / effects   6. Accessibility & print
+   ===================================================================== */
+
+/* ---------- 1. DESIGN TOKENS ---------- */
 :root {
   --primary: #2d1810;
   --primary-light: #5c3a2e;
   --secondary: #f5e6d3;
+  --secondary-dark: #e8d5b8;
   --accent: #c17817;
+  --accent-dark: #a06815;
   --warm-red: #a83316;
   --cream: #faf5ef;
+
+  --shadow-soft: 0 1px 3px rgb(45 24 16 / 0.08), 0 1px 2px rgb(45 24 16 / 0.06);
+  --shadow-lift: 0 10px 25px -5px rgb(45 24 16 / 0.15), 0 8px 10px -6px rgb(45 24 16 / 0.1);
+}
+
+/* ---------- 2. BASE ---------- */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 @layer base {
   body {
-    @apply bg-stone-50;
+    @apply bg-stone-50 antialiased;
   }
 
-  /* Override ALL orange classes */
+  ::selection {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  /* visible keyboard focus for links/buttons (inputs already have a ring) */
+  a:focus-visible,
+  button:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* only the interactive things animate - not every element on the page */
+  a, button, input, select, textarea, .card {
+    transition-property: background-color, color, border-color, box-shadow, transform, opacity;
+    transition-duration: 0.2s;
+    transition-timing-function: ease;
+  }
+}
+
+/* ---------- 3. BRAND COLOUR OVERRIDES ---------- */
+@layer base {
   .bg-orange-50,
   .bg-orange-100,
-  .bg-orange-200 {
-    background-color: #f5e6d3 !important;
-  }
+  .bg-orange-200 { background-color: #f5e6d3 !important; }
 
+  .bg-orange-500,
   .bg-orange-600,
   .bg-orange-700,
   .bg-orange-800,
-  .bg-orange-900,
-  .bg-orange-500 {
-    background-color: #2d1810 !important;
-  }
+  .bg-orange-900 { background-color: #2d1810 !important; }
 
-  .from-orange-700,
-  .from-orange-600,
+  .bg-orange-300,
+  .bg-orange-400,
+  .bg-amber-300,
+  .bg-amber-400,
+  .bg-amber-500 { background-color: #c17817 !important; }
+
+  .from-orange-400,
   .from-orange-500,
-  .from-orange-400 {
+  .from-orange-600,
+  .from-orange-700 {
     --tw-gradient-from: #2d1810 var(--tw-gradient-from-position) !important;
     --tw-gradient-to: rgb(45 24 16 / 0) var(--tw-gradient-to-position) !important;
     --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
   }
 
-  .to-orange-600,
+  .to-orange-400,
   .to-orange-500,
-  .to-orange-400 {
-    --tw-gradient-to: #5c3a2e var(--tw-gradient-to-position) !important;
-  }
+  .to-orange-600 { --tw-gradient-to: #5c3a2e var(--tw-gradient-to-position) !important; }
 
+  .text-orange-500,
   .text-orange-600,
   .text-orange-700,
   .text-orange-800,
-  .text-orange-900,
-  .text-orange-500 {
-    color: #2d1810 !important;
-  }
+  .text-orange-900 { color: #2d1810 !important; }
 
   .text-orange-100,
-  .text-orange-200 {
-    color: #f5e6d3 !important;
-  }
+  .text-orange-200,
+  .text-amber-100 { color: #f5e6d3 !important; }
 
-  .text-amber-200 {
-    color: #c17817 !important;
-  }
+  .text-orange-50 { color: #faf5ef !important; }
+  .text-amber-200 { color: #c17817 !important; }
+  .text-amber-900 { color: #ffffff !important; }
 
-  .text-amber-100 {
-    color: #f5e6d3 !important;
-  }
-
-  .bg-amber-400,
-  .bg-amber-500,
-  .bg-amber-300 {
-    background-color: #c17817 !important;
-  }
-
-  .hover\:bg-amber-300:hover,
-  .hover\:bg-amber-400:hover {
-    background-color: #a06815 !important;
-  }
-
-  .text-amber-900 {
-    color: #ffffff !important;
-  }
-
-  .border-orange-600,
-  .border-orange-500,
+  .border-orange-100,
   .border-orange-200,
-  .border-orange-100 {
-    border-color: #c17817 !important;
-  }
+  .border-orange-500,
+  .border-orange-600 { border-color: #c17817 !important; }
 
   .ring-orange-500,
-  .ring-orange-600 {
-    --tw-ring-color: #c17817 !important;
-  }
+  .ring-orange-600 { --tw-ring-color: #c17817 !important; }
 
   .hover\:bg-orange-50:hover,
-  .hover\:bg-orange-100:hover {
-    background-color: #f5e6d3 !important;
-  }
-
-  .hover\:bg-orange-700:hover,
-  .hover\:bg-orange-600:hover {
-    background-color: #5c3a2e !important;
-  }
-
-  .hover\:bg-orange-200:hover {
-    background-color: #e8d5b8 !important;
-  }
+  .hover\:bg-orange-100:hover { background-color: #f5e6d3 !important; }
+  .hover\:bg-orange-200:hover { background-color: #e8d5b8 !important; }
+  .hover\:bg-orange-600:hover,
+  .hover\:bg-orange-700:hover { background-color: #5c3a2e !important; }
+  .hover\:bg-amber-300:hover,
+  .hover\:bg-amber-400:hover { background-color: #a06815 !important; }
 
   .hover\:text-orange-600:hover,
-  .hover\:text-orange-700:hover {
-    color: #c17817 !important;
-  }
+  .hover\:text-orange-700:hover { color: #c17817 !important; }
+  .hover\:text-orange-800:hover { color: #2d1810 !important; }
 
-  .hover\:text-orange-800:hover {
-    color: #2d1810 !important;
-  }
-
-  .text-orange-50 {
-    color: #faf5ef !important;
-  }
-
-  .bg-orange-300,
-  .bg-orange-400 {
-    background-color: #c17817 !important;
-  }
-
-  .divide-orange-100 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #f5e6d3 !important;
-  }
-
-  .placeholder-orange-400::placeholder {
-    color: #c17817 !important;
-  }
-
-  .accent-orange-600 {
-    accent-color: #c17817 !important;
-  }
-
-  .caret-orange-600 {
-    caret-color: #c17817 !important;
-  }
-
-  .stroke-orange-600 {
-    stroke: #c17817 !important;
-  }
-
-  .fill-orange-600 {
-    fill: #c17817 !important;
-  }
-
-  .shadow-orange-500\/50 {
-    --tw-shadow-color: rgb(193 120 23 / 0.5) !important;
-  }
+  .divide-orange-100 > :not([hidden]) ~ :not([hidden]) { border-color: #f5e6d3 !important; }
+  .placeholder-orange-400::placeholder { color: #c17817 !important; }
+  .accent-orange-600 { accent-color: #c17817 !important; }
+  .caret-orange-600 { caret-color: #c17817 !important; }
+  .stroke-orange-600 { stroke: #c17817 !important; }
+  .fill-orange-600 { fill: #c17817 !important; }
+  .shadow-orange-500\/50 { --tw-shadow-color: rgb(193 120 23 / 0.5) !important; }
 }
 
+/* ---------- 4. COMPONENTS ---------- */
 @layer components {
+  /* Buttons */
   .btn-primary {
-    @apply bg-[#2d1810] text-white px-4 py-2 rounded-lg hover:bg-[#5c3a2e] transition-all duration-200 shadow-md hover:shadow-lg;
+    @apply inline-flex items-center justify-center gap-2 bg-[#2d1810] text-white px-4 py-2 rounded-lg font-medium shadow-md
+           transition-all duration-200 hover:bg-[#5c3a2e] hover:shadow-lg active:scale-[0.98]
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-md;
   }
-  
   .btn-secondary {
-    @apply bg-[#f5e6d3] text-[#2d1810] px-4 py-2 rounded-lg hover:bg-[#e8d5b8] transition-all duration-200;
+    @apply inline-flex items-center justify-center gap-2 bg-[#f5e6d3] text-[#2d1810] px-4 py-2 rounded-lg font-medium
+           transition-all duration-200 hover:bg-[#e8d5b8] active:scale-[0.98]
+           disabled:opacity-50 disabled:cursor-not-allowed;
   }
-  
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 bg-[#c17817] text-white px-4 py-2 rounded-lg font-medium shadow-md
+           transition-all duration-200 hover:bg-[#a06815] hover:shadow-lg active:scale-[0.98]
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg font-medium
+           transition-all duration-200 hover:bg-red-700 active:scale-[0.98]
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 border border-[#c17817] text-[#c17817] px-4 py-2 rounded-lg font-medium
+           transition-all duration-200 hover:bg-[#f5e6d3] active:scale-[0.98]
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-sm { @apply px-3 py-1.5 text-sm; }
+
+  /* Cards */
   .card {
     @apply bg-white rounded-lg shadow-md overflow-hidden border border-stone-200 hover:shadow-lg transition-all duration-200;
   }
-  
-  .input-field {
-    @apply w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c17817] focus:border-transparent transition-all duration-200;
+  .card-static {
+    @apply bg-white rounded-lg shadow-sm overflow-hidden border border-stone-200;
   }
-  
+
+  /* Form fields */
+  .input-field {
+    @apply w-full px-4 py-2 bg-white border border-stone-300 rounded-lg placeholder:text-stone-400
+           focus:outline-none focus:ring-2 focus:ring-[#c17817] focus:border-transparent transition-all duration-200
+           disabled:bg-stone-100 disabled:text-stone-500 disabled:cursor-not-allowed;
+  }
+  .input-error {
+    @apply border-red-400 focus:ring-red-400;
+  }
+  .field-error {
+    @apply text-sm text-red-600 mt-1;
+  }
+
   .section-title {
     @apply text-3xl font-bold text-[#2d1810] mb-6;
   }
-  
+
+  /* Badges */
   .badge {
-    @apply px-3 py-1 rounded-full text-xs font-medium;
+    @apply inline-flex items-center gap-1 whitespace-nowrap px-3 py-1 rounded-full text-xs font-medium;
   }
-  
-  .badge-primary {
-    @apply bg-[#f5e6d3] text-[#2d1810];
-  }
-  
-  .badge-success {
-    @apply bg-emerald-100 text-emerald-800;
-  }
-  
-  .badge-warning {
-    @apply bg-amber-100 text-amber-800;
-  }
-  
-  .badge-error {
-    @apply bg-red-100 text-red-800;
-  }
+  .badge-primary { @apply bg-[#f5e6d3] text-[#2d1810]; }
+  .badge-success { @apply bg-emerald-100 text-emerald-800; }
+  .badge-warning { @apply bg-amber-100 text-amber-800; }
+  .badge-error   { @apply bg-red-100 text-red-800; }
+  .badge-info    { @apply bg-blue-100 text-blue-800; }
+  .badge-neutral { @apply bg-stone-100 text-stone-700; }
+
+  /* Order / payment status pills */
+  .status-pending,    .pay-pending    { @apply bg-amber-100 text-amber-800; }
+  .status-processing                  { @apply bg-blue-100 text-blue-800; }
+  .status-completed,  .pay-paid       { @apply bg-emerald-100 text-emerald-800; }
+  .status-cancelled                   { @apply bg-stone-200 text-stone-700; }
+  .pay-verified                       { @apply bg-teal-100 text-teal-800; }
+
+  /* Tables */
+  .table-wrap  { @apply overflow-x-auto rounded-lg border border-stone-200 bg-white; }
+  .table-modern { @apply w-full text-sm; }
+  .table-modern thead { @apply bg-[#f5e6d3] text-[#2d1810]; }
+  .table-modern th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide whitespace-nowrap; }
+  .table-modern td { @apply px-4 py-3 border-t border-stone-100 align-middle; }
+  .table-modern tbody tr:hover { @apply bg-[#faf5ef]; }
+
+  /* Empty state + loading placeholder */
+  .empty-state { @apply text-center py-12 text-stone-500; }
+  .skeleton { @apply rounded bg-stone-200 animate-pulse; }
 }
 
-/* Scrollbar Styles */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #f5e6d3;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #c17817;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #a83316;
-}
-
-/* Toast Animations */
+/* ---------- 5. UTILITIES / EFFECTS ---------- */
+/* Toast animations */
 @keyframes enter {
-  0% { transform: translateX(100%); opacity: 0; }
-  100% { transform: translateX(0); opacity: 1; }
+  0%   { transform: translateX(100%); opacity: 0; }
+  100% { transform: translateX(0);    opacity: 1; }
 }
-
 @keyframes leave {
-  0% { transform: translateX(0); opacity: 1; }
+  0%   { transform: translateX(0);    opacity: 1; }
   100% { transform: translateX(100%); opacity: 0; }
 }
-
 .animate-enter { animation: enter 0.3s ease-out; }
 .animate-leave { animation: leave 0.3s ease-in forwards; }
 
-/* Loading Spinner */
-@keyframes spin {
-  to { transform: rotate(360deg); }
+/* NEW: Waving Hand Animation */
+@keyframes wave {
+  0% { transform: rotate( 0.0deg) }
+  10% { transform: rotate(14.0deg) }
+  20% { transform: rotate(-8.0deg) }
+  30% { transform: rotate(14.0deg) }
+  40% { transform: rotate(-4.0deg) }
+  50% { transform: rotate(10.0deg) }
+  60% { transform: rotate( 0.0deg) }
+  100% { transform: rotate( 0.0deg) }
 }
 
+.animate-wave {
+  animation: wave 2s infinite;
+}
+
+/* Loading spinner */
+@keyframes spin { to { transform: rotate(360deg); } }
 .loading-spinner {
   width: 40px;
   height: 40px;
@@ -243,7 +255,37 @@
   animation: spin 1s linear infinite;
 }
 
-/* Smooth Transitions */
-* {
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+/* Scrollbars */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #f5e6d3; }
+::-webkit-scrollbar-thumb { background: #c17817; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #a83316; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #c17817 #f5e6d3; }
+}
+
+/* ---------- 6. ACCESSIBILITY, MOBILE & PRINT ---------- */
+/* stop iOS zooming into small inputs */
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .loading-spinner, .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* receipts / reports: hide menus, remove shadows */
+@media print {
+  nav, aside, .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .card, .card-static { box-shadow: none !important; border: 1px solid #ddd; }
 }

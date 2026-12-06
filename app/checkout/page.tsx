@@ -13,6 +13,8 @@ export default function CheckoutPage() {
   const [step, setStep] = useState(1);
   const [paymentMethod, setPaymentMethod] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [orderError, setOrderError] = useState("");
+
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -41,7 +43,9 @@ export default function CheckoutPage() {
     try {
       const orderData = { ...formData, items, totalAmount: totalPrice, paymentMethod };
       const response = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(orderData) });
+      const data = await response.json();
       if (response.ok) { clearCart(); router.push("/order-success"); }
+      else setOrderError(data.error || "Could not place order");
     } catch (error) { console.error("Error placing order:", error); }
   };
 
@@ -101,6 +105,7 @@ export default function CheckoutPage() {
             <div className="mb-6"><h3 className="font-medium mb-2">Order Summary</h3>{items.map((item) => (<div key={item.id} className="flex justify-between text-sm mb-1"><span>{item.name} x {item.quantity}</span><span>₱{(item.price * item.quantity).toFixed(2)}</span></div>))}<div className="border-t mt-2 pt-2 font-bold flex justify-between"><span>Total:</span><span className="text-[#c17817]">₱{totalPrice.toFixed(2)}</span></div></div>
             <div className="mb-6"><h3 className="font-medium mb-2">Delivery Details</h3><p className="text-sm">{formData.fullName}</p><p className="text-sm">{formData.address}</p><p className="text-sm">{formData.deliveryDate} at {formData.deliveryTime}</p></div>
             <div className="mb-6"><h3 className="font-medium mb-2">Payment Method</h3><p className="text-sm capitalize">{paymentMethod}</p></div>
+            {orderError && <p className="text-red-600 text-sm mb-3">{orderError}</p>}
             <div className="flex gap-4">
               <button onClick={() => setStep(2)} className="px-6 py-2 border border-[#c17817] text-[#c17817] rounded-lg hover:bg-[#f5e6d3]">Back</button>
               <button onClick={handlePlaceOrder} className="btn-primary">Place Order</button>
