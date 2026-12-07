@@ -31,8 +31,21 @@ interface Order {
   items: OrderItem[];
 }
 
+const nextStatuses: Record<string, string[]> = {
+  pending: ["processing", "cancelled"],
+  processing: ["completed", "cancelled"],
+  completed: [],
+  cancelled: [],
+};
+const paymentTransitions: Record<string, string[]> = {
+  pending: ["paid"],
+  paid: ["verified"],
+  verified: [],
+};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export default function OrderDetails() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
   const params = useParams();
   const [order, setOrder] = useState<Order | null>(null);
@@ -40,71 +53,49 @@ export default function OrderDetails() {
 
   const userEmail = session?.user?.email;
   const userRole = (session?.user as any)?.role;
-  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
-  const isStaff = isAdmin || userRole === 'staff';
+  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === "admin";
+  const isStaff = isAdmin || userRole === "staff";
 
   useEffect(() => {
+    if (status === "loading") return;
     if (!isStaff) { router.push("/"); return; }
     fetchOrder();
-  }, [session, router, params.id]);
+  }, [status, isStaff, router, params.id]);
 
   const fetchOrder = async () => {
     try {
       const response = await fetch(`/api/orders/${params.id}`);
       const data = await response.json();
-      setOrder(data);
+      setOrder(response.ok ? data : null);
     } catch (error) {
       console.error("Error fetching order:", error);
+      setOrder(null);
     } finally {
       setLoading(false);
     }
   };
 
-  const updateStatus = async (status: string) => {
+  const patchOrder = async (body: object) => {
     try {
       const res = await fetch(`/api/orders/${params.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) { const d = await res.json(); alert(d.error); }
       fetchOrder();
     } catch (error) { console.error("Error updating order:", error); }
   };
 
-  const updatePaymentStatus = async (payment_status: string) => {
-    try {
-      const res = await fetch(`/api/orders/${params.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payment_status }),
-      });
-      if (!res.ok) { const d = await res.json(); alert(d.error); }
-      fetchOrder();
-    } catch (error) { console.error("Error updating payment:", error); }
-  };
-
-  const nextStatuses: Record<string, string[]> = {
-    pending: ["processing", "cancelled"],
-    processing: ["completed", "cancelled"],
-    completed: [],
-    cancelled: [],
-  };
-  const paymentTransitions: Record<string, string[]> = {
-    pending: ["paid"],
-    paid: ["verified"],
-    verified: [],
-  };
-  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-  if (loading) return <div>Loading...</div>;
-  if (!order) return <div>Order not found</div>;
+  if (status === "loading" || loading) return <div className="p-10"><div className="loading-spinner" /></div>;
+  if (!order) return <div className="p-10">Order not found</div>;
 
   return (
     <div>
-      <div className="flex items-center gap-4 mb-6">
+      <div className="flex items-center gap-4 mb-6 flex-wrap">
         <Link href="/admin/orders" className="text-[#c17817] hover:underline">← Back to Orders</Link>
         <h1 className="text-3xl font-bold text-[#2d1810]">Order #{order.order_number}</h1>
+        <Link href={`/orders/${order.id}/receipt`} className="ml-auto btn-secondary btn-sm">View Receipt</Link>
       </div>
       <div className="grid md:grid-cols-3 gap-6">
         <div className="md:col-span-2 space-y-6">
@@ -131,6 +122,7 @@ export default function OrderDetails() {
             <div className="space-y-2">
               <p><span className="font-medium">Name:</span> {order.customer_name}</p>
               <p><span className="font-medium">Email:</span> {order.customer_email}</p>
+              {order.customer_phone && <p><span className="font-medium">Phone:</span> {order.customer_phone}</p>}
               <p><span className="font-medium">Address:</span> {order.delivery_address}</p>
               <p>
                 <span className="font-medium">Delivery Date:</span>{" "}
@@ -150,12 +142,12 @@ export default function OrderDetails() {
                 <label className="block text-sm font-medium text-stone-700 mb-1">Status</label>
                 <select
                   value={order.status}
-                  onChange={(e) => updateStatus(e.target.value)}
+                  onChange={(e) => patchOrder({ status: e.target.value })}
                   disabled={nextStatuses[order.status]?.length === 0}
                   className="input-field"
                 >
                   <option value={order.status}>{cap(order.status)}</option>
-                  {nextStatuses[order.status]?.map(s => (
+                  {nextStatuses[order.status]?.map((s) => (
                     <option key={s} value={s}>{cap(s)}</option>
                   ))}
                 </select>
@@ -167,18 +159,20 @@ export default function OrderDetails() {
                 <label className="block text-sm font-medium text-stone-700 mb-1">Payment Status</label>
                 <select
                   value={order.payment_status}
-                  onChange={(e) => updatePaymentStatus(e.target.value)}
+                  onChange={(e) => patchOrder({ payment_status: e.target.value })}
                   disabled={
+                    !isAdmin ||
                     paymentTransitions[order.payment_status]?.length === 0 ||
                     order.status === "cancelled"
                   }
                   className="input-field"
                 >
                   <option value={order.payment_status}>{cap(order.payment_status)}</option>
-                  {paymentTransitions[order.payment_status]?.map(s => (
+                  {paymentTransitions[order.payment_status]?.map((s) => (
                     <option key={s} value={s}>{cap(s)}</option>
                   ))}
                 </select>
+                {!isAdmin && <p className="text-xs text-stone-500 mt-1">Only an admin can change payment status.</p>}
               </div>
 
               <div><p className="text-sm font-medium text-stone-700">Order Date</p><p>{new Date(order.created_at).toLocaleString()}</p></div>

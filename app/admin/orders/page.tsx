@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Eye } from "lucide-react";
+import { Eye, Receipt } from "lucide-react";
 import Link from "next/link";
 
 interface Order {
@@ -16,8 +16,16 @@ interface Order {
   created_at: string;
 }
 
+const nextStatuses: Record<string, string[]> = {
+  pending: ["processing", "cancelled"],
+  processing: ["completed", "cancelled"],
+  completed: [],
+  cancelled: [],
+};
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export default function AdminOrders() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,11 +33,12 @@ export default function AdminOrders() {
 
   const userEmail = session?.user?.email;
   const userRole = (session?.user as any)?.role;
-  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === 'admin';
-  const isStaff = isAdmin || userRole === 'staff';
+  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === "admin";
+  const isStaff = isAdmin || userRole === "staff";
 
   useEffect(() => {
-    if (status === "unauthenticated") { router.push("/auth/signin"); }
+    if (status === "loading") return;
+    if (status === "unauthenticated") { router.push("/auth/signin"); return; }
     fetchOrders();
   }, [status, router, filter]);
 
@@ -46,24 +55,20 @@ export default function AdminOrders() {
     }
   };
 
-  const updateOrderStatus = async (id: number, status: string) => {
+  const updateOrderStatus = async (id: number, newStatus: string) => {
     try {
-      const res = await fetch(`/api/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
       if (!res.ok) { const d = await res.json(); alert(d.error); }
       fetchOrders();
     } catch (error) { console.error("Error updating order:", error); }
   };
 
-  const nextStatuses: Record<string, string[]> = {
-    pending: ["processing", "cancelled"],
-    processing: ["completed", "cancelled"],
-    completed: [],
-    cancelled: [],
-  };
-  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
+  if (status === "loading" || loading) return <div className="p-10"><div className="loading-spinner" /></div>;
   if (!isStaff) return <div className="p-10 text-red-600 font-bold">Access Denied</div>;
-  if (loading) return <div className="p-10">Loading...</div>;
 
   return (
     <div>
@@ -72,14 +77,14 @@ export default function AdminOrders() {
       </div>
 
       <div className="card p-4 mb-6">
-        <div className="flex gap-2">
-          {["all", "pending", "processing", "completed"].map(f => (
+        <div className="flex gap-2 flex-wrap">
+          {["all", "pending", "processing", "completed"].map((f) => (
             <button key={f} onClick={() => setFilter(f)} className={`px-4 py-2 rounded-lg ${filter === f ? "bg-[#c17817] text-white" : "bg-stone-100"}`}>{cap(f)}</button>
           ))}
         </div>
       </div>
-      
-      <div className="card overflow-hidden bg-white shadow-sm rounded-lg">
+
+      <div className="card overflow-x-auto bg-white shadow-sm rounded-lg">
         <table className="w-full">
           <thead className="bg-[#f5e6d3]">
             <tr>
@@ -87,6 +92,9 @@ export default function AdminOrders() {
             </tr>
           </thead>
           <tbody>
+            {orders.length === 0 && (
+              <tr><td colSpan={7} className="px-6 py-10 text-center text-stone-500">No orders found</td></tr>
+            )}
             {orders.map((order) => (
               <tr key={order.id} className="border-b hover:bg-stone-50">
                 <td className="px-6 py-4 font-mono">{order.order_number}</td>
@@ -97,19 +105,20 @@ export default function AdminOrders() {
                     value={order.status}
                     onChange={(e) => updateOrderStatus(order.id, e.target.value)}
                     disabled={nextStatuses[order.status]?.length === 0}
-                    className={`px-2 py-1 rounded text-sm ${order.status === 'pending' ? 'bg-amber-100 text-amber-800' : order.status === 'processing' ? 'bg-blue-100 text-blue-800' : order.status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-100 text-stone-800'}`}
+                    className={`px-2 py-1 rounded text-sm ${order.status === "pending" ? "bg-amber-100 text-amber-800" : order.status === "processing" ? "bg-blue-100 text-blue-800" : order.status === "completed" ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-800"}`}
                   >
                     <option value={order.status}>{cap(order.status)}</option>
-                    {nextStatuses[order.status]?.map(s => (
+                    {nextStatuses[order.status]?.map((s) => (
                       <option key={s} value={s}>{cap(s)}</option>
                     ))}
                   </select>
                 </td>
-                <td className="px-6 py-4"><span className={`badge ${order.payment_status === 'paid' ? 'badge-success' : order.payment_status === 'pending' ? 'badge-warning' : 'badge-error'}`}>{order.payment_status}</span></td>
+                <td className="px-6 py-4"><span className={`badge ${order.payment_status === "paid" ? "badge-success" : order.payment_status === "pending" ? "badge-warning" : "badge-info"}`}>{order.payment_status}</span></td>
                 <td className="px-6 py-4">{new Date(order.created_at).toLocaleDateString()}</td>
                 <td className="px-6 py-4">
-                  <div className="flex items-center">
-                    <Link href={`/admin/orders/${order.id}`} className="p-2 text-blue-600 hover:bg-blue-50 rounded inline-block"><Eye className="w-5 h-5" /></Link>
+                  <div className="flex items-center gap-1">
+                    <Link href={`/admin/orders/${order.id}`} title="View / update" className="p-2 text-blue-600 hover:bg-blue-50 rounded inline-block"><Eye className="w-5 h-5" /></Link>
+                    <Link href={`/orders/${order.id}/receipt`} title="Receipt" className="p-2 text-stone-600 hover:bg-stone-100 rounded inline-block"><Receipt className="w-5 h-5" /></Link>
                   </div>
                 </td>
               </tr>
