@@ -51,6 +51,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return [...prev, item];
     });
+
+    // ADD THIS LINE TO AUTOMATICALLY OPEN THE CART
+    setIsOpen(true);
   };
 
   const removeItem = (id: number) => {
