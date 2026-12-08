@@ -3,30 +3,53 @@
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { useCart } from "@/context/CartContext";
-import { ShoppingCart, User, LogOut, Menu as MenuIcon, ChefHat } from "lucide-react";
+import { ShoppingCart, User, LogOut, Menu as MenuIcon, X, ChefHat } from "lucide-react";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import NotificationBell from "./NotificationBell";
+
+const OWNER_EMAILS = ["febiemosura983@gmail.com", "superadmin@gmail.com"];
 
 export default function Navbar() {
   const { data: session } = useSession();
   const { totalItems, toggleCart } = useCart();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname() || "/";
 
-  const userEmail = session?.user?.email;
-  const userRole = (session?.user as any)?.role;
-  
-  const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === "admin";
-  const isStaff = isAdmin || userRole === "staff";
-  
-  const panelLabel = isAdmin ? "Admin Panel" : "Staff Panel";
+  const email = session?.user?.email || "";
+  const role = (session?.user as any)?.role;
+  const isAdmin = role === "admin" || OWNER_EMAILS.includes(email);
+  const isStaffOnly = !isAdmin && role === "staff";
+
+  const links = [
+    { href: "/", label: "Home" },
+    { href: "/menu", label: "Menu" },
+    { href: "/catering", label: "Catering" },
+    { href: "/about", label: "About" },
+    { href: "/contact", label: "Contact" },
+    ...(session ? [{ href: "/orders", label: "My Orders" }] : []),
+  ];
+
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
   const panelHref = isAdmin ? "/admin" : "/admin/staff";
+  const panelLabel = isAdmin ? "Admin" : "Staff";
 
   const handleLogout = async () => {
     await signOut({ redirect: false });
     router.push("/auth/signin");
   };
+
+  const CartButton = (
+    <button onClick={toggleCart} className="relative" aria-label="Cart">
+      <ShoppingCart className="w-6 h-6" />
+      {totalItems > 0 && (
+        <span className="absolute -top-2 -right-2 bg-[#c17817] text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
+          {totalItems}
+        </span>
+      )}
+    </button>
+  );
 
   return (
     <nav className="bg-[#2d1810] text-white shadow-lg sticky top-0 z-40">
@@ -42,30 +65,22 @@ export default function Navbar() {
             </div>
           </Link>
 
+          {/* Desktop */}
           <div className="hidden md:flex items-center space-x-6">
-            <Link href="/" className="hover:text-[#c17817] transition">Home</Link>
-            <Link href="/menu" className="hover:text-[#c17817] transition">Menu</Link>
-            <Link href="/catering" className="hover:text-[#c17817] transition">Catering</Link>
-            
-            {/* Changed to /#contact */}
-            <Link href="/#contact" className="hover:text-[#c17817] transition">Contact</Link>
+            {links.map((l) => (
+              <Link key={l.href} href={l.href}
+                className={`py-1 border-b-2 transition ${isActive(l.href) ? "border-[#c17817] text-[#c17817]" : "border-transparent hover:text-[#c17817]"}`}>
+                {l.label}
+              </Link>
+            ))}
 
-            {session && isStaff && (
-              <Link href={panelHref} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm font-semibold hover:bg-[#a06815] transition">
-                <ChefHat className="w-4 h-4" />
-                {panelLabel}
+            {(isAdmin || isStaffOnly) && (
+              <Link href={panelHref} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm">
+                <ChefHat className="w-4 h-4" />{panelLabel}
               </Link>
             )}
 
-            <button onClick={toggleCart} className="relative">
-              <ShoppingCart className="w-6 h-6" />
-              {totalItems > 0 && (
-                <span className="absolute -top-2 -right-2 bg-[#c17817] text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
-                  {totalItems}
-                </span>
-              )}
-            </button>
-
+            {CartButton}
             <NotificationBell />
 
             {session ? (
@@ -85,43 +100,37 @@ export default function Navbar() {
             )}
           </div>
 
+          {/* Mobile controls */}
           <div className="flex items-center gap-3 md:hidden">
-            <button onClick={toggleCart} className="relative">
-              <ShoppingCart className="w-6 h-6" />
-              {totalItems > 0 && (
-                <span className="absolute -top-2 -right-2 bg-[#c17817] text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold">
-                  {totalItems}
-                </span>
-              )}
-            </button>
+            {CartButton}
             <NotificationBell />
-            <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
-              <MenuIcon className="w-6 h-6" />
+            <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} aria-label="Menu">
+              {isMobileMenuOpen ? <X className="w-6 h-6" /> : <MenuIcon className="w-6 h-6" />}
             </button>
           </div>
         </div>
 
+        {/* Mobile menu */}
         {isMobileMenuOpen && (
           <div className="md:hidden py-4 border-t border-[#5c3a2e]">
             <div className="flex flex-col space-y-3">
-              <Link href="/" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Home</Link>
-              <Link href="/menu" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Menu</Link>
-              <Link href="/catering" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Catering</Link>
-              
-              {/* Changed to /#contact */}
-              <Link href="/#contact" className="hover:text-[#c17817] transition" onClick={() => setIsMobileMenuOpen(false)}>Contact</Link>
+              {links.map((l) => (
+                <Link key={l.href} href={l.href} onClick={() => setIsMobileMenuOpen(false)}
+                  className={`transition ${isActive(l.href) ? "text-[#c17817] font-semibold" : "hover:text-[#c17817]"}`}>
+                  {l.label}
+                </Link>
+              ))}
 
-              {session && isStaff && (
-                <Link href={panelHref} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm font-semibold w-fit" onClick={() => setIsMobileMenuOpen(false)}>
-                  <ChefHat className="w-4 h-4" />
-                  {panelLabel}
+              {(isAdmin || isStaffOnly) && (
+                <Link href={panelHref} onClick={() => setIsMobileMenuOpen(false)} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm w-fit">
+                  <ChefHat className="w-4 h-4" />{panelLabel}
                 </Link>
               )}
 
               {session ? (
-                <button onClick={handleLogout} className="text-left text-red-400">Sign Out</button>
+                <button onClick={handleLogout} className="text-left text-red-300">Sign Out ({session.user?.name})</button>
               ) : (
-                <Link href="/auth/signin">Sign In</Link>
+                <Link href="/auth/signin" onClick={() => setIsMobileMenuOpen(false)}>Sign In</Link>
               )}
             </div>
           </div>
