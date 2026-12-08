@@ -21,13 +21,15 @@ export default function Navbar() {
   const role = (session?.user as any)?.role;
   const isAdmin = role === "admin" || OWNER_EMAILS.includes(email);
   const isStaffOnly = !isAdmin && role === "staff";
+  const isStaff = isAdmin || isStaffOnly;
 
   const links = [
     { href: "/", label: "Home" },
     { href: "/menu", label: "Menu" },
     { href: "/catering", label: "Catering" },
     { href: "/about", label: "About" },
-    ...(session ? [{ href: "/orders", label: "My Orders" }] : []),
+    // Show "My Orders" ONLY if the user is logged in AND is NOT Staff/Admin
+    ...(session && !isStaff ? [{ href: "/orders", label: "My Orders" }] : []),
   ];
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
@@ -73,7 +75,7 @@ export default function Navbar() {
               </Link>
             ))}
 
-            {(isAdmin || isStaffOnly) && (
+            {isStaff && (
               <Link href={panelHref} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm">
                 <ChefHat className="w-4 h-4" />{panelLabel}
               </Link>
@@ -120,7 +122,7 @@ export default function Navbar() {
                 </Link>
               ))}
 
-              {(isAdmin || isStaffOnly) && (
+              {isStaff && (
                 <Link href={panelHref} onClick={() => setIsMobileMenuOpen(false)} className="flex items-center gap-1 bg-[#c17817] px-3 py-1 rounded-full text-sm w-fit">
                   <ChefHat className="w-4 h-4" />{panelLabel}
                 </Link>

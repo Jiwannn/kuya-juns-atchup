@@ -22,6 +22,7 @@ export default function AuthPage() {
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +49,10 @@ export default function AuthPage() {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agreedToPrivacy) {
+      setError("You must agree to the Privacy Policy to create an account.");
+      return;
+    }
     if (regPassword !== confirmPassword) {
       setError("Passwords do not match");
       return;
@@ -79,7 +84,7 @@ export default function AuthPage() {
 
   return (
     <div className="min-h-screen flex">
-      {/* Left Side */}
+      {/* Left Side (Image) */}
       <div className="hidden lg:flex lg:w-1/2 relative">
         <div 
           className="absolute inset-0 bg-cover bg-center"
@@ -102,7 +107,7 @@ export default function AuthPage() {
         </div>
       </div>
 
-      {/* Right Side */}
+      {/* Right Side (Form) */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-white">
         <div className="w-full max-w-md">
           <div className="lg:hidden text-center mb-8">
@@ -217,7 +222,29 @@ export default function AuthPage() {
                       <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full pl-10 pr-4 py-2.5 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#c17817] focus:border-transparent" placeholder="Confirm your password" required />
                     </div>
                   </div>
-                  <button type="submit" disabled={loading} className="w-full bg-[#c17817] text-white py-3 rounded-lg font-semibold hover:bg-[#a06815] transition disabled:opacity-50">
+
+                  <div className="flex items-start gap-3 mt-4">
+                    <div className="flex items-center h-5">
+                      <input
+                        id="privacy"
+                        type="checkbox"
+                        checked={agreedToPrivacy}
+                        onChange={(e) => setAgreedToPrivacy(e.target.checked)}
+                        className="w-4 h-4 border border-stone-300 rounded bg-stone-50 focus:ring-3 focus:ring-[#c17817] accent-[#c17817] cursor-pointer"
+                        required
+                      />
+                    </div>
+                    <label htmlFor="privacy" className="text-sm text-stone-600 leading-tight cursor-pointer">
+                      I agree to the{" "}
+                      <Link href="/privacy" target="_blank" className="text-[#c17817] hover:underline font-medium">
+                        Privacy Policy
+                      </Link>{" "}
+                      and consent to the collection and use of my data.
+                    </label>
+                  </div>
+
+                  {/* CHANGED: bg-[#c17817] to bg-[#2d1810] and hover to match Sign In */}
+                  <button type="submit" disabled={loading} className="w-full bg-[#2d1810] text-white py-3 rounded-lg font-semibold hover:bg-[#5c3a2e] transition disabled:opacity-50 mt-2">
                     {loading ? "Please wait..." : "Create Account"}
                   </button>
                 </form>
