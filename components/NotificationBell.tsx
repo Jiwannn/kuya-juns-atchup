@@ -8,8 +8,9 @@ import { useNotifications } from "@/context/NotificationContext";
 
 const OWNER_EMAILS = ["febiemosura983@gmail.com", "superadmin@gmail.com"];
 
-function timeAgo(dateString: string) {
-  const mins = Math.floor((Date.now() - new Date(dateString + "Z").getTime()) / 60000);
+// age_seconds comes from the database, so the time is right in every timezone
+function timeAgo(secs?: number) {
+  const mins = Math.floor((secs || 0) / 60);
   if (mins < 1) return "Just now";
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
@@ -41,7 +42,7 @@ export default function NotificationBell() {
       case "new_order": return `/admin/orders/${n.reference_id}`;
       case "contact": return "/admin/messages";
       case "catering": return "/admin/catering";
-      case "new_review": return "/admin/reviews";
+      case "new_review": return role === "staff" ? "/admin/notifications" : "/admin/reviews";
       default: return "/admin/notifications";
     }
   };
@@ -84,7 +85,7 @@ export default function NotificationBell() {
                 <span className="flex-1">
                   <span className="block text-sm font-semibold">{n.title}</span>
                   <span className="block text-xs text-stone-600">{n.message}</span>
-                  <span className="block text-xs text-stone-400 mt-1">{timeAgo(n.created_at)}</span>
+                  <span className="block text-xs text-stone-400 mt-1">{timeAgo(n.age_seconds)}</span>
                 </span>
               </button>
             ))}

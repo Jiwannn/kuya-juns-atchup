@@ -48,6 +48,7 @@ export default function ReceiptPage() {
   const params = useParams();
   const [order, setOrder] = useState<any>(null);
   const [error, setError] = useState("");
+  const [view, setView] = useState<"both" | "customer" | "admin">("both"); // staff only
 
   useEffect(() => {
     (async () => {
@@ -63,15 +64,28 @@ export default function ReceiptPage() {
   if (error) return <div className="p-8 text-center text-red-600">{error}</div>;
   if (!order) return <div className="p-8 text-center">Loading receipt...</div>;
 
+  const staff = order.viewer_is_staff;
+  const showCustomer = !staff || view === "both" || view === "customer";
+  const showAdmin = staff && (view === "both" || view === "admin");
+
   return (
     <div className="min-h-screen bg-stone-100 py-8 px-4">
-      <style>{`@media print { nav, aside, .no-print { display: none !important; } body { background: #fff; } .receipt-page { border: none; break-inside: avoid; } .copy-break { page-break-before: always; } }`}</style>
-      <div className="max-w-md mx-auto mb-4 flex justify-between no-print">
-        <Link href={order.viewer_is_staff ? "/admin/orders" : "/orders"} className="text-orange-600 hover:underline">← Back</Link>
-        <button onClick={() => window.print()} className="bg-orange-600 text-white px-4 py-2 rounded-lg flex items-center gap-2"><Printer className="w-4 h-4" />Print</button>
+      <style>{`@media print { nav, aside, footer, .no-print { display: none !important; } body { background: #fff; } .receipt-page { border: none; break-inside: avoid; } .copy-break { page-break-before: always; } }`}</style>
+      <div className="max-w-md mx-auto mb-4 space-y-3 no-print">
+        <div className="flex justify-between items-center">
+          <Link href={staff ? "/admin/orders" : "/orders"} className="text-orange-600 hover:underline">← Back</Link>
+          <button onClick={() => window.print()} className="bg-orange-600 text-white px-4 py-2 rounded-lg flex items-center gap-2"><Printer className="w-4 h-4" />Print</button>
+        </div>
+        {staff && (
+          <div className="flex gap-2 text-sm">
+            {([["both", "Both copies"], ["customer", "Customer copy"], ["admin", "Admin copy"]] as const).map(([v, label]) => (
+              <button key={v} onClick={() => setView(v)} className={`px-3 py-1.5 rounded-lg border ${view === v ? "bg-[#c17817] text-white border-[#c17817]" : "bg-white border-stone-300"}`}>{label}</button>
+            ))}
+          </div>
+        )}
       </div>
-      <Receipt order={order} copy="CUSTOMER COPY" />
-      {order.viewer_is_staff && <div className="copy-break"><Receipt order={order} copy="ADMIN COPY" /></div>}
+      {showCustomer && <Receipt order={order} copy="CUSTOMER COPY" />}
+      {showAdmin && <div className={showCustomer ? "copy-break" : ""}><Receipt order={order} copy="ADMIN COPY" /></div>}
     </div>
   );
 }

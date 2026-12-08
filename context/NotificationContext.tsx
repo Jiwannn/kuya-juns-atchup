@@ -3,7 +3,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
 
-interface Notification {
+const POLL_MS = 5000; // how often the browser asks for new notifications (5 seconds)
+
+export interface Notification {
   id: number;
   type: string;
   title: string;
@@ -11,6 +13,7 @@ interface Notification {
   is_read: boolean;
   reference_id?: number;
   created_at: string;
+  age_seconds?: number;
 }
 
 interface NotificationContextType {
@@ -25,14 +28,14 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
-  const { data: session } = useSession();
+  const { status } = useSession();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchNotifications = useCallback(async () => {
     try {
-      const response = await fetch("/api/notifications");
-      if (!response.ok) throw new Error("Failed to fetch");
+      const response = await fetch("/api/notifications", { cache: "no-store" });
+      if (!response.ok) return;
       const data = await response.json();
       setNotifications(Array.isArray(data) ? data : []);
     } catch (error) {
@@ -43,30 +46,37 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, []);
 
   useEffect(() => {
+    if (status === "loading") return;
+    if (status !== "authenticated") { setNotifications([]); setIsLoading(false); return; }
+
+    setIsLoading(true);
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
-    return () => clearInterval(interval);
-  }, [fetchNotifications]);
+    const timer = setInterval(() => { if (!document.hidden) fetchNotifications(); }, POLL_MS);
+    const onVisible = () => { if (!document.hidden) fetchNotifications(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [status, fetchNotifications]);
 
   const markAsRead = async (id: number) => {
-    await fetch("/api/notifications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
   };
 
   const markAllAsRead = async () => {
-    const unread = notifications.filter(n => !n.is_read);
-    await Promise.all(unread.map(n => markAsRead(n.id)));
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ all: true }) });
   };
 
   return (
     <NotificationContext.Provider
       value={{
         notifications,
-        unreadCount: notifications.filter(n => !n.is_read).length,
+        unreadCount: notifications.filter((n) => !n.is_read).length,
         markAsRead,
         markAllAsRead,
         refreshNotifications: fetchNotifications,
