@@ -27,7 +27,6 @@ export default function Navbar() {
     { href: "/menu", label: "Menu" },
     { href: "/catering", label: "Catering" },
     { href: "/about", label: "About" },
-    { href: "/contact", label: "Contact" },
     ...(session ? [{ href: "/orders", label: "My Orders" }] : []),
   ];
 
