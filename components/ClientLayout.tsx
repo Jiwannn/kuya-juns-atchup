@@ -14,11 +14,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => { setMounted(true); }, []);
 
-  const isAuthPage = pathname?.startsWith("/auth/") || false;
+  // Added "/privacy" here so it behaves like an auth page
+  const isAuthPage = pathname?.startsWith("/auth/") || pathname === "/privacy";
   const isAdminPage = pathname === "/admin" || pathname?.startsWith("/admin/") || false;
   const isDashboardPage = pathname === "/dashboard" || pathname?.startsWith("/dashboard/") || false;
   
-  // Add any page here where you DON'T want the footer
+  // The footer is hidden on these pages
   const hideFooter = isAuthPage || isAdminPage || pathname === "/checkout"; 
 
   const showNavbar = !isAuthPage && !isAdminPage && !isDashboardPage && !!session;

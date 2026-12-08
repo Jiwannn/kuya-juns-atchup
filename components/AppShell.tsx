@@ -9,14 +9,14 @@ import NotificationToast from "@/components/NotificationToast";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   
-  const isAuthPage = pathname?.startsWith("/auth") || false;
+  // ADDED: pathname === "/privacy" so the navbar/footer hide on the privacy page
+  const isAuthPage = pathname?.startsWith("/auth") || pathname === "/privacy";
   const isAdminPage = pathname?.startsWith("/admin") || false;
   
   // Show navbar/cart on all non-auth, non-admin pages
   const showChrome = !isAuthPage && !isAdminPage;
 
-  // Hide the footer on specific pages if you want.
-  // For example, let's hide it on the checkout page to prevent distractions.
+  // Hide the footer on specific pages
   const hideFooter = isAuthPage || isAdminPage || pathname === "/checkout";
 
   return (

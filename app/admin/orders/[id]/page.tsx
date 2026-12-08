@@ -87,8 +87,18 @@ export default function OrderDetails() {
     } catch (error) { console.error("Error updating order:", error); }
   };
 
+  // Helper to format 24h time to 12h format
+  const formatTime = (timeStr: string) => {
+    if (!timeStr) return "";
+    const [hours, minutes] = timeStr.split(':');
+    const h = parseInt(hours, 10);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const formattedH = h % 12 || 12;
+    return `${formattedH}:${minutes} ${ampm}`;
+  };
+
   if (status === "loading" || loading) return <div className="p-10"><div className="loading-spinner" /></div>;
-  if (!order) return <div className="p-10">Order not found</div>;
+  if (!order) return <div className="p-10 text-center text-red-600 font-bold">Order not found</div>;
 
   return (
     <div>
@@ -126,7 +136,7 @@ export default function OrderDetails() {
               <p><span className="font-medium">Address:</span> {order.delivery_address}</p>
               <p>
                 <span className="font-medium">Delivery Date:</span>{" "}
-                {new Date(order.delivery_date).toLocaleDateString()} at {order.delivery_time}
+                {new Date(order.delivery_date).toLocaleDateString()} at {formatTime(order.delivery_time)}
               </p>
               {order.special_instructions && (
                 <p><span className="font-medium">Special Instructions:</span> {order.special_instructions}</p>
@@ -144,7 +154,7 @@ export default function OrderDetails() {
                   value={order.status}
                   onChange={(e) => patchOrder({ status: e.target.value })}
                   disabled={nextStatuses[order.status]?.length === 0}
-                  className="input-field"
+                  className="input-field disabled:bg-stone-100 disabled:text-stone-500"
                 >
                   <option value={order.status}>{cap(order.status)}</option>
                   {nextStatuses[order.status]?.map((s) => (
@@ -157,22 +167,26 @@ export default function OrderDetails() {
 
               <div>
                 <label className="block text-sm font-medium text-stone-700 mb-1">Payment Status</label>
-                <select
-                  value={order.payment_status}
-                  onChange={(e) => patchOrder({ payment_status: e.target.value })}
-                  disabled={
-                    !isAdmin ||
-                    paymentTransitions[order.payment_status]?.length === 0 ||
-                    order.status === "cancelled"
-                  }
-                  className="input-field"
-                >
-                  <option value={order.payment_status}>{cap(order.payment_status)}</option>
-                  {paymentTransitions[order.payment_status]?.map((s) => (
-                    <option key={s} value={s}>{cap(s)}</option>
-                  ))}
-                </select>
-                {!isAdmin && <p className="text-xs text-stone-500 mt-1">Only an admin can change payment status.</p>}
+                {order.status === "cancelled" ? (
+                  // If the order is cancelled, show a static "Void" badge instead of a dropdown
+                  <div className="px-4 py-2 bg-stone-100 border border-stone-200 rounded-lg text-stone-500 font-semibold uppercase text-sm">
+                    Void
+                  </div>
+                ) : (
+                  // If not cancelled, show the normal payment dropdown
+                  <select
+                    value={order.payment_status}
+                    onChange={(e) => patchOrder({ payment_status: e.target.value })}
+                    disabled={!isAdmin || paymentTransitions[order.payment_status]?.length === 0}
+                    className="input-field disabled:bg-stone-100 disabled:text-stone-500"
+                  >
+                    <option value={order.payment_status}>{cap(order.payment_status)}</option>
+                    {paymentTransitions[order.payment_status]?.map((s) => (
+                      <option key={s} value={s}>{cap(s)}</option>
+                    ))}
+                  </select>
+                )}
+                {!isAdmin && order.status !== "cancelled" && <p className="text-xs text-stone-500 mt-1">Only an admin can change payment status.</p>}
               </div>
 
               <div><p className="text-sm font-medium text-stone-700">Order Date</p><p>{new Date(order.created_at).toLocaleString()}</p></div>
