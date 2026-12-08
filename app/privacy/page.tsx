@@ -1,14 +1,23 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 
 export default function PrivacyPage() {
+  const searchParams = useSearchParams();
+  const isFromRegister = searchParams?.get("from") === "register";
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 to-amber-50 py-12">
       <div className="container mx-auto px-4 max-w-4xl">
         {/* Back Button */}
-        <Link href="/auth/register" className="inline-flex items-center gap-2 text-orange-600 hover:text-orange-700 mb-6">
+        <Link 
+          href="/auth/signin" 
+          className="inline-flex items-center gap-2 text-orange-600 hover:text-orange-700 mb-6"
+        >
           <ArrowLeft className="w-4 h-4" />
-          Back to Registration
+          {isFromRegister ? "Back to Registration" : "Back to Sign In"}
         </Link>
 
         <div className="bg-white rounded-3xl shadow-xl p-8 md:p-12">

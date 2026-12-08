@@ -236,14 +236,14 @@ export default function AuthPage() {
                     </div>
                     <label htmlFor="privacy" className="text-sm text-stone-600 leading-tight cursor-pointer">
                       I agree to the{" "}
-                      <Link href="/privacy" target="_blank" className="text-[#c17817] hover:underline font-medium">
+                      {/* REMOVED target="_blank" AND ADDED ?from=register */}
+                      <Link href="/privacy?from=register" className="text-[#c17817] hover:underline font-medium">
                         Privacy Policy
                       </Link>{" "}
                       and consent to the collection and use of my data.
                     </label>
                   </div>
 
-                  {/* CHANGED: bg-[#c17817] to bg-[#2d1810] and hover to match Sign In */}
                   <button type="submit" disabled={loading} className="w-full bg-[#2d1810] text-white py-3 rounded-lg font-semibold hover:bg-[#5c3a2e] transition disabled:opacity-50 mt-2">
                     {loading ? "Please wait..." : "Create Account"}
                   </button>
