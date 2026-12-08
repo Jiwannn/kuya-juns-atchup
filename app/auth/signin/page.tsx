@@ -1,22 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Mail, Lock, User } from "lucide-react";
+import { Mail, Lock, User, X } from "lucide-react";
 import { hash } from "bcryptjs";
 
 export default function AuthPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  
-  // Check the URL right away to see if we should open the Sign Up tab
-  const defaultTab = searchParams?.get("tab") === "register" ? false : true;
-  const [isLogin, setIsLogin] = useState(defaultTab);
-  
+  const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  
+  // New state for the popup
+  const [showPrivacy, setShowPrivacy] = useState(false);
   
   // Login fields
   const [email, setEmail] = useState("");
@@ -28,15 +26,6 @@ export default function AuthPage() {
   const [regPassword, setRegPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
-
-  // This ensures that if they click the toggle, the URL updates so if they refresh it stays on the right tab
-  useEffect(() => {
-    if (isLogin) {
-      router.replace("/auth/signin", { scroll: false });
-    } else {
-      router.replace("/auth/signin?tab=register", { scroll: false });
-    }
-  }, [isLogin, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,7 +86,43 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex relative">
+      {/* PRIVACY POPUP (MODAL) */}
+      {showPrivacy && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden">
+            <div className="flex justify-between items-center p-6 border-b bg-stone-50">
+              <h2 className="text-xl font-bold text-[#2d1810]">Privacy Policy</h2>
+              <button onClick={() => setShowPrivacy(false)} className="text-stone-400 hover:text-stone-700">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto text-sm text-stone-600 space-y-4">
+              <h3 className="font-bold text-stone-800 text-base">1. Introduction</h3>
+              <p>Kuya Jun's Atchup Sabaw Eatery is committed to protecting your privacy. This Privacy Policy explains how we collect, use, and safeguard your information.</p>
+              
+              <h3 className="font-bold text-stone-800 text-base">2. Information We Collect</h3>
+              <ul className="list-disc pl-5 space-y-1">
+                <li><strong>Name & Email:</strong> For account creation and order confirmations.</li>
+                <li><strong>Phone & Address:</strong> For delivery coordination.</li>
+                <li><strong>Order History:</strong> To track your purchases and preferences.</li>
+              </ul>
+
+              <h3 className="font-bold text-stone-800 text-base">3. Data Security</h3>
+              <p>We implement appropriate security measures, including bcrypt password hashing and SSL encryption, to protect your personal data.</p>
+
+              <h3 className="font-bold text-stone-800 text-base">4. Contact Us</h3>
+              <p>If you have questions, contact us at febiemosura983@gmail.com or 0938 585 9744.</p>
+            </div>
+            <div className="p-4 border-t bg-stone-50 text-right">
+              <button onClick={() => setShowPrivacy(false)} className="bg-[#2d1810] text-white px-6 py-2 rounded-lg font-semibold hover:bg-[#5c3a2e]">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Left Side (Image) */}
       <div className="hidden lg:flex lg:w-1/2 relative">
         <div 
@@ -250,9 +275,14 @@ export default function AuthPage() {
                     </div>
                     <label htmlFor="privacy" className="text-sm text-stone-600 leading-tight cursor-pointer">
                       I agree to the{" "}
-                      <Link href="/privacy?from=register" className="text-[#c17817] hover:underline font-medium">
+                      {/* CHANGED: Now opens the popup instead of navigating */}
+                      <button 
+                        type="button"
+                        onClick={() => setShowPrivacy(true)} 
+                        className="text-[#c17817] hover:underline font-medium"
+                      >
                         Privacy Policy
-                      </Link>{" "}
+                      </button>{" "}
                       and consent to the collection and use of my data.
                     </label>
                   </div>
