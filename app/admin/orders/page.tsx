@@ -67,6 +67,12 @@ export default function AdminOrders() {
     } catch (error) { console.error("Error updating order:", error); }
   };
 
+  // Helper to determine what payment label to show
+  const getPaymentLabel = (paymentStatus: string, orderStatus: string) => {
+    if (orderStatus === "cancelled") return "Void";
+    return paymentStatus;
+  };
+
   if (status === "loading" || loading) return <div className="p-10"><div className="loading-spinner" /></div>;
   if (!isStaff) return <div className="p-10 text-red-600 font-bold">Access Denied</div>;
 
@@ -78,7 +84,7 @@ export default function AdminOrders() {
 
       <div className="card p-4 mb-6">
         <div className="flex gap-2 flex-wrap">
-          {["all", "pending", "processing", "completed"].map((f) => (
+          {["all", "pending", "processing", "completed", "cancelled"].map((f) => (
             <button key={f} onClick={() => setFilter(f)} className={`px-4 py-2 rounded-lg ${filter === f ? "bg-[#c17817] text-white" : "bg-stone-100"}`}>{cap(f)}</button>
           ))}
         </div>
@@ -88,41 +94,58 @@ export default function AdminOrders() {
         <table className="w-full">
           <thead className="bg-[#f5e6d3]">
             <tr>
-              <th className="px-6 py-3 text-left">Order #</th><th className="px-6 py-3 text-left">Customer</th><th className="px-6 py-3 text-left">Total</th><th className="px-6 py-3 text-left">Status</th><th className="px-6 py-3 text-left">Payment</th><th className="px-6 py-3 text-left">Date</th><th className="px-6 py-3 text-left">Actions</th>
+              <th className="px-6 py-3 text-left">Order #</th>
+              <th className="px-6 py-3 text-left">Customer</th>
+              <th className="px-6 py-3 text-left">Total</th>
+              <th className="px-6 py-3 text-left">Status</th>
+              <th className="px-6 py-3 text-left">Payment</th>
+              <th className="px-6 py-3 text-left">Date</th>
+              <th className="px-6 py-3 text-left">Actions</th>
             </tr>
           </thead>
           <tbody>
             {orders.length === 0 && (
               <tr><td colSpan={7} className="px-6 py-10 text-center text-stone-500">No orders found</td></tr>
             )}
-            {orders.map((order) => (
-              <tr key={order.id} className="border-b hover:bg-stone-50">
-                <td className="px-6 py-4 font-mono">{order.order_number}</td>
-                <td className="px-6 py-4">{order.customer_name}</td>
-                <td className="px-6 py-4">₱{Number(order.total_amount).toFixed(2)}</td>
-                <td className="px-6 py-4">
-                  <select
-                    value={order.status}
-                    onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                    disabled={nextStatuses[order.status]?.length === 0}
-                    className={`px-2 py-1 rounded text-sm ${order.status === "pending" ? "bg-amber-100 text-amber-800" : order.status === "processing" ? "bg-blue-100 text-blue-800" : order.status === "completed" ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-800"}`}
-                  >
-                    <option value={order.status}>{cap(order.status)}</option>
-                    {nextStatuses[order.status]?.map((s) => (
-                      <option key={s} value={s}>{cap(s)}</option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-6 py-4"><span className={`badge ${order.payment_status === "paid" ? "badge-success" : order.payment_status === "pending" ? "badge-warning" : "badge-info"}`}>{order.payment_status}</span></td>
-                <td className="px-6 py-4">{new Date(order.created_at).toLocaleDateString()}</td>
-                <td className="px-6 py-4">
-                  <div className="flex items-center gap-1">
-                    <Link href={`/admin/orders/${order.id}`} title="View / update" className="p-2 text-blue-600 hover:bg-blue-50 rounded inline-block"><Eye className="w-5 h-5" /></Link>
-                    <Link href={`/orders/${order.id}/receipt`} title="Receipt" className="p-2 text-stone-600 hover:bg-stone-100 rounded inline-block"><Receipt className="w-5 h-5" /></Link>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {orders.map((order) => {
+              const payLabel = getPaymentLabel(order.payment_status, order.status);
+              return (
+                <tr key={order.id} className="border-b hover:bg-stone-50">
+                  <td className="px-6 py-4 font-mono">{order.order_number}</td>
+                  <td className="px-6 py-4">{order.customer_name}</td>
+                  <td className="px-6 py-4">₱{Number(order.total_amount).toFixed(2)}</td>
+                  <td className="px-6 py-4">
+                    <select
+                      value={order.status}
+                      onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                      disabled={nextStatuses[order.status]?.length === 0}
+                      className={`px-2 py-1 rounded text-sm ${order.status === "pending" ? "bg-amber-100 text-amber-800" : order.status === "processing" ? "bg-blue-100 text-blue-800" : order.status === "completed" ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-800"}`}
+                    >
+                      <option value={order.status}>{cap(order.status)}</option>
+                      {nextStatuses[order.status]?.map((s) => (
+                        <option key={s} value={s}>{cap(s)}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className={`badge ${
+                      payLabel === "paid" ? "badge-success" : 
+                      payLabel === "pending" ? "badge-warning" : 
+                      payLabel === "Void" ? "badge-neutral" : "badge-info"
+                    }`}>
+                      {cap(payLabel)}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">{new Date(order.created_at).toLocaleDateString()}</td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-1">
+                      <Link href={`/admin/orders/${order.id}`} title="View / update" className="p-2 text-blue-600 hover:bg-blue-50 rounded inline-block"><Eye className="w-5 h-5" /></Link>
+                      <Link href={`/orders/${order.id}/receipt`} title="Receipt" className="p-2 text-stone-600 hover:bg-stone-100 rounded inline-block"><Receipt className="w-5 h-5" /></Link>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

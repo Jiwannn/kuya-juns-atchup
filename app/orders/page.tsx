@@ -65,7 +65,6 @@ export default function OrdersPage() {
       setLoading(true);
       setError(null);
       
-      // IMPORTANT: Pass the user ID to get only their orders
       const response = await fetch(`/api/orders?userId=${session?.user?.id}`);
       
       if (!response.ok) {
@@ -83,12 +82,12 @@ export default function OrdersPage() {
   };
 
   const cancelOrder = async (id: number) => {
+    if (!confirm("Are you sure you want to cancel this order? This cannot be undone.")) return;
     const res = await fetch(`/api/orders/${id}/cancel`, { method: "POST" });
     const d = await res.json();
     if (!res.ok) alert(d.error); else fetchOrders();
   };
 
-  // Helper function to format currency safely
   const formatCurrency = (amount: number | string | undefined): string => {
     if (amount === undefined || amount === null) return '₱0.00';
     const numAmount = typeof amount === 'number' ? amount : parseFloat(amount as string);
@@ -116,6 +115,24 @@ export default function OrdersPage() {
     return styles[status as keyof typeof styles] || 'bg-gray-100 text-gray-800';
   };
 
+  // NEW: Helper to format the payment status based on order status
+  const getPaymentBadge = (paymentStatus: string, orderStatus: string) => {
+    // If the order is cancelled, the payment is voided regardless of the database value
+    const displayStatus = orderStatus === "cancelled" ? "Void" : paymentStatus;
+    
+    const styles: Record<string, string> = {
+      pending: 'bg-yellow-100 text-yellow-800',
+      paid: 'bg-green-100 text-green-800',
+      verified: 'bg-teal-100 text-teal-800',
+      void: 'bg-stone-200 text-stone-600',
+    };
+    return (
+      <span className={`px-2 py-1 rounded text-xs font-semibold uppercase tracking-wider ${styles[displayStatus.toLowerCase()] || styles.pending}`}>
+        {displayStatus}
+      </span>
+    );
+  };
+
   const getEstimatedDelivery = (order: Order) => {
     if (order.status === 'completed') return 'Delivered';
     if (order.status === 'cancelled') return 'Cancelled';
@@ -141,9 +158,7 @@ export default function OrdersPage() {
     );
   }
 
-  if (!session) {
-    return null;
-  }
+  if (!session) return null;
 
   if (error) {
     return (
@@ -153,10 +168,7 @@ export default function OrdersPage() {
             <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-3" />
             <h2 className="text-xl font-bold text-red-700 mb-2">Error</h2>
             <p className="text-red-600 mb-4">{error}</p>
-            <button
-              onClick={fetchOrders}
-              className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700"
-            >
+            <button onClick={fetchOrders} className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700">
               Try Again
             </button>
           </div>
@@ -177,7 +189,6 @@ export default function OrdersPage() {
           </button>
 
           <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-            {/* Order Header */}
             <div className="bg-gradient-to-r from-orange-600 to-orange-500 p-6 text-white">
               <div className="flex justify-between items-start">
                 <div>
@@ -190,9 +201,7 @@ export default function OrdersPage() {
               </div>
             </div>
 
-            {/* Order Details */}
             <div className="p-6 space-y-6">
-              {/* Delivery Info */}
               <div>
                 <h2 className="text-lg font-semibold text-gray-800 mb-3">Delivery Information</h2>
                 <div className="bg-orange-50 rounded-lg p-4 space-y-2">
@@ -211,7 +220,6 @@ export default function OrdersPage() {
                 </div>
               </div>
 
-              {/* Order Items */}
               <div>
                 <h2 className="text-lg font-semibold text-gray-800 mb-3">Order Items</h2>
                 <div className="space-y-3">
@@ -228,14 +236,21 @@ export default function OrdersPage() {
               </div>
 
               {/* Payment Summary */}
-              <div className="border-t pt-4">
-                <div className="flex justify-between text-lg font-bold">
+              <div className="border-t pt-4 space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600">Payment Method</span>
+                  <span className="font-medium capitalize">{selectedOrder.payment_method}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600">Payment Status</span>
+                  {getPaymentBadge(selectedOrder.payment_status, selectedOrder.status)}
+                </div>
+                <div className="flex justify-between text-lg font-bold pt-2 border-t mt-2">
                   <span>Total Amount</span>
                   <span className="text-orange-600">{formatCurrency(selectedOrder.total_amount)}</span>
                 </div>
               </div>
 
-              {/* Receipt Button */}
               <div>
                 <Link
                   href={`/orders/${selectedOrder.id}/receipt`}
@@ -254,7 +269,6 @@ export default function OrdersPage() {
   return (
     <div className="min-h-screen bg-orange-50 py-8">
       <div className="container mx-auto px-4 max-w-4xl">
-        {/* Header */}
         <div className="flex justify-between items-center mb-6">
           <div>
             <h1 className="text-3xl font-bold text-orange-800">My Orders</h1>
@@ -269,7 +283,6 @@ export default function OrdersPage() {
           </Link>
         </div>
 
-        {/* Orders List */}
         {orders.length === 0 ? (
           <div className="bg-white rounded-xl shadow-lg p-12 text-center">
             <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
@@ -296,9 +309,12 @@ export default function OrdersPage() {
                       <p className="text-sm text-gray-500">Order Number</p>
                       <p className="font-mono font-semibold text-gray-800">{order.order_number}</p>
                     </div>
-                    <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusBadge(order.status)}`}>
-                      {order.status}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {getPaymentBadge(order.payment_status, order.status)}
+                      <span className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusBadge(order.status)}`}>
+                        {order.status}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="grid md:grid-cols-3 gap-4 mb-4">
