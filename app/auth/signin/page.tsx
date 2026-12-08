@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Mail, Lock, User } from "lucide-react";
 import { hash } from "bcryptjs";
 
 export default function AuthPage() {
   const router = useRouter();
-  const [isLogin, setIsLogin] = useState(true);
+  const searchParams = useSearchParams();
+  
+  // Check the URL right away to see if we should open the Sign Up tab
+  const defaultTab = searchParams?.get("tab") === "register" ? false : true;
+  const [isLogin, setIsLogin] = useState(defaultTab);
+  
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   
@@ -23,6 +28,15 @@ export default function AuthPage() {
   const [regPassword, setRegPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
+
+  // This ensures that if they click the toggle, the URL updates so if they refresh it stays on the right tab
+  useEffect(() => {
+    if (isLogin) {
+      router.replace("/auth/signin", { scroll: false });
+    } else {
+      router.replace("/auth/signin?tab=register", { scroll: false });
+    }
+  }, [isLogin, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,7 +250,6 @@ export default function AuthPage() {
                     </div>
                     <label htmlFor="privacy" className="text-sm text-stone-600 leading-tight cursor-pointer">
                       I agree to the{" "}
-                      {/* REMOVED target="_blank" AND ADDED ?from=register */}
                       <Link href="/privacy?from=register" className="text-[#c17817] hover:underline font-medium">
                         Privacy Policy
                       </Link>{" "}
