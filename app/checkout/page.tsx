@@ -14,6 +14,14 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState("");
   const [mounted, setMounted] = useState(false);
   const [orderError, setOrderError] = useState("");
+  const [paymentSettings, setPaymentSettings] = useState({
+    gcash_number: "0938 585 9744",
+    gcash_name: "Febie M.",
+    bank_name: "BDO",
+    bank_account_name: "Kuya Jun's Atchup Sabaw",
+    bank_account_number: "1234-5678-9012",
+    cod_available: true,
+  });
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -28,6 +36,58 @@ export default function CheckoutPage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadPaymentSettings = async () => {
+      try {
+        const res = await fetch("/api/admin/payment-settings", { cache: "no-store" });
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!active || !d) return;
+        const codAvailable = d.cod_available !== false;
+        setPaymentSettings((prev) => ({
+          ...prev,
+          ...d,
+          cod_available: codAvailable,
+        }));
+      } catch {
+        // keep current settings on transient error
+      }
+    };
+
+    loadPaymentSettings();
+    const timer = setInterval(() => {
+      if (!document.hidden) loadPaymentSettings();
+    }, 5000);
+    const onVisible = () => {
+      if (!document.hidden) loadPaymentSettings();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!paymentSettings.cod_available && paymentMethod === "cash") {
+      setPaymentMethod("");
+      if (step === 3) setStep(2);
+    }
+  }, [paymentSettings.cod_available, paymentMethod, step]);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    setFormData((prev) => ({
+      ...prev,
+      fullName: prev.fullName || session.user?.name || "",
+      email: prev.email || session.user?.email || "",
+    }));
+  }, [session?.user?.name, session?.user?.email]);
 
   useEffect(() => {
     if (mounted && items.length === 0) {
@@ -67,7 +127,13 @@ export default function CheckoutPage() {
         </div>
 
         {step === 1 && (
-          <div className="card p-6">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setStep(2);
+            }}
+            className="card p-6"
+          >
             <h2 className="text-xl font-semibold mb-4">Delivery Information</h2>
             <div className="grid md:grid-cols-2 gap-4">
               <div><label className="block text-sm font-medium text-stone-700 mb-1">Full Name</label><input type="text" name="fullName" value={formData.fullName} onChange={handleInputChange} className="input-field" required /></div>
@@ -78,8 +144,8 @@ export default function CheckoutPage() {
               <div><label className="block text-sm font-medium text-stone-700 mb-1">Delivery Time</label><input type="time" name="deliveryTime" value={formData.deliveryTime} onChange={handleInputChange} className="input-field" required /></div>
               <div className="md:col-span-2"><label className="block text-sm font-medium text-stone-700 mb-1">Special Instructions</label><textarea name="specialInstructions" value={formData.specialInstructions} onChange={handleInputChange} rows={3} className="input-field" /></div>
             </div>
-            <button onClick={() => setStep(2)} className="mt-6 btn-primary">Continue to Payment</button>
-          </div>
+            <button type="submit" className="mt-6 btn-primary">Continue to Payment</button>
+          </form>
         )}
 
         {step === 2 && (
@@ -88,10 +154,27 @@ export default function CheckoutPage() {
             <div className="grid md:grid-cols-3 gap-4 mb-6">
               <button onClick={() => setPaymentMethod("gcash")} className={`p-4 border rounded-lg text-center hover:bg-[#f5e6d3] ${paymentMethod === "gcash" ? "border-[#c17817] bg-[#f5e6d3]" : "border-stone-200"}`}><Wallet className="w-8 h-8 mx-auto mb-2 text-blue-600" /><span className="font-medium">GCash</span></button>
               <button onClick={() => setPaymentMethod("bank")} className={`p-4 border rounded-lg text-center hover:bg-[#f5e6d3] ${paymentMethod === "bank" ? "border-[#c17817] bg-[#f5e6d3]" : "border-stone-200"}`}><Landmark className="w-8 h-8 mx-auto mb-2 text-emerald-600" /><span className="font-medium">Bank Transfer</span></button>
-              <button onClick={() => setPaymentMethod("cash")} className={`p-4 border rounded-lg text-center hover:bg-[#f5e6d3] ${paymentMethod === "cash" ? "border-[#c17817] bg-[#f5e6d3]" : "border-stone-200"}`}><CreditCard className="w-8 h-8 mx-auto mb-2 text-[#c17817]" /><span className="font-medium">Cash on Delivery</span></button>
+              <button
+                type="button"
+                onClick={() => { if (paymentSettings.cod_available) setPaymentMethod("cash"); }}
+                disabled={!paymentSettings.cod_available}
+                className={`p-4 border rounded-lg text-center transition ${
+                  !paymentSettings.cod_available
+                    ? "border-stone-200 bg-stone-100 text-stone-400 cursor-not-allowed opacity-60"
+                    : paymentMethod === "cash"
+                    ? "border-[#c17817] bg-[#f5e6d3]"
+                    : "border-stone-200 hover:bg-[#f5e6d3]"
+                }`}
+              >
+                <CreditCard className={`w-8 h-8 mx-auto mb-2 ${paymentSettings.cod_available ? "text-[#c17817]" : "text-stone-400"}`} />
+                <span className="font-medium block">Cash on Delivery</span>
+                {!paymentSettings.cod_available && (
+                  <span className="text-xs text-stone-400 mt-1 block">Currently unavailable</span>
+                )}
+              </button>
             </div>
-            {paymentMethod === "bank" && <div className="bg-blue-50 p-4 rounded-lg mb-4"><h3 className="font-semibold mb-2">Bank Transfer Details:</h3><p>Bank: BDO</p><p>Account Name: Kuya Jun's Atchup Sabaw</p><p>Account Number: 1234-5678-9012</p></div>}
-            {paymentMethod === "gcash" && <div className="bg-blue-50 p-4 rounded-lg mb-4"><h3 className="font-semibold mb-2">GCash Details:</h3><p>GCash Number: 0938 585 9744</p><p>Account Name: Febie M.</p></div>}
+            {paymentMethod === "bank" && <div className="bg-blue-50 p-4 rounded-lg mb-4"><h3 className="font-semibold mb-2">Bank Transfer Details:</h3><p>Bank: {paymentSettings.bank_name}</p><p>Account Name: {paymentSettings.bank_account_name}</p><p>Account Number: {paymentSettings.bank_account_number}</p></div>}
+            {paymentMethod === "gcash" && <div className="bg-blue-50 p-4 rounded-lg mb-4"><h3 className="font-semibold mb-2">GCash Details:</h3><p>GCash Number: {paymentSettings.gcash_number}</p><p>Account Name: {paymentSettings.gcash_name}</p></div>}
             <div className="flex gap-4">
               <button onClick={() => setStep(1)} className="px-6 py-2 border border-[#c17817] text-[#c17817] rounded-lg hover:bg-[#f5e6d3]">Back</button>
               <button onClick={() => setStep(3)} disabled={!paymentMethod} className={`px-6 py-2 rounded-lg ${paymentMethod ? "btn-primary" : "bg-stone-300 text-stone-500 cursor-not-allowed"}`}>Continue to Review</button>

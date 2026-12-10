@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
 import sql from "@/lib/db/neon";
+import { getCurrentUser } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
+    const me = await getCurrentUser();
+    if (!me?.isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { searchParams } = new URL(request.url);
     const status = searchParams.get("status");
 

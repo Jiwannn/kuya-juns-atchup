@@ -2,12 +2,31 @@ import { NextResponse } from "next/server";
 import sql from "@/lib/db/neon";
 import { getCurrentUser, dbErrorResponse } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 // POST /api/orders  -> CALL txn_place_order(...)   (TRANSACTION + trigger + function)
 export async function POST(request: Request) {
   try {
     const me = await getCurrentUser(); // may be null (guest checkout)
     const b = await request.json();
     const items = (b.items || []).map((i: any) => ({ product_id: i.id, quantity: i.quantity }));
+
+    if (!b.fullName || !b.address || !b.deliveryDate || !b.deliveryTime || !b.paymentMethod) {
+      return NextResponse.json({ error: "Please fill in all required delivery and payment fields." }, { status: 400 });
+    }
+    if (items.length === 0) {
+      return NextResponse.json({ error: "Your cart is empty." }, { status: 400 });
+    }
+    if (b.paymentMethod === "cash") {
+      try {
+        const ps = await sql`SELECT cod_available FROM payment_settings ORDER BY id DESC LIMIT 1`;
+        if (ps[0]?.cod_available === false) {
+          return NextResponse.json({ error: "Cash on Delivery is currently disabled." }, { status: 400 });
+        }
+      } catch {
+        // payment_settings table may not exist yet
+      }
+    }
 
     // total, unit prices and availability are decided by the DATABASE, not the browser
     const result = await sql`
@@ -45,7 +64,7 @@ export async function GET(request: Request) {
         AND (${me.isStaff}::boolean OR o.user_id = ${me.id}::int)
       ORDER BY o.created_at DESC
     `;
-    return NextResponse.json(rows);
+    return NextResponse.json(rows, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Error fetching orders:", error);
     return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });

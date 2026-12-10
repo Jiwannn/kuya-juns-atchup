@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import sql from "@/lib/db/neon";
+import { getCurrentUser } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 // GET payment settings
 export async function GET() {
   try {
@@ -46,7 +49,7 @@ export async function GET() {
       SELECT * FROM payment_settings ORDER BY id DESC LIMIT 1
     `;
 
-    return NextResponse.json(settings[0] || {});
+    return NextResponse.json(settings[0] || {}, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Error fetching payment settings:", error);
     return NextResponse.json({ error: "Failed to fetch settings" }, { status: 500 });
@@ -56,6 +59,10 @@ export async function GET() {
 // POST/PUT to update settings
 export async function POST(request: Request) {
   try {
+    const me = await getCurrentUser();
+    if (!me?.isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     const body = await request.json();
     const {
       gcash_number,

@@ -17,7 +17,7 @@ export default withAuth(
       const userRole = token?.role;
       
       const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === "admin";
-      const isStaff = isAdmin || userRole === "staff"; // <-- ADDED THIS
+      const isStaff = isAdmin || userRole === "staff";
       
       if (!isStaff) {
         return NextResponse.redirect(new URL("/", req.url));

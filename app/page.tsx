@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ShoppingBag, Users, Truck, UtensilsCrossed, ClipboardCheck, PartyPopper, ArrowRight, Send, Phone, Mail } from "lucide-react";
 import LatestReviews from "@/components/LatestReviews";
 import PopularProducts from "@/components/PopularProducts";
+import { useContactSettings } from "@/lib/useContactSettings";
 
 const features = [
   { icon: ShoppingBag, title: "Unbeatable Value", text: "Premium quality meals at prices that won't break the bank." },
@@ -19,6 +20,7 @@ const steps = [
 ];
 
 export default function Home() {
+  const contact = useContactSettings();
   const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
 
@@ -189,7 +191,7 @@ export default function Home() {
                     </div>
                     <div>
                       <p className="text-xs uppercase tracking-wider text-stone-400 mb-1">Call us</p>
-                      <p className="font-medium">0938 585 9744</p>
+                      <p className="font-medium">{contact.phone}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-4 text-stone-300">
@@ -198,13 +200,13 @@ export default function Home() {
                     </div>
                     <div>
                       <p className="text-xs uppercase tracking-wider text-stone-400 mb-1">Email us</p>
-                      <p className="font-medium">febiemosura983@gmail.com</p>
+                      <p className="font-medium break-words">{contact.email}</p>
                     </div>
                   </div>
                 </div>
               </div>
               <div className="mt-12 pt-8 border-t border-white/10">
-                <p className="text-sm text-stone-400">Available Monday - Sunday<br/>9:00 AM - 9:00 PM</p>
+                <p className="text-sm text-stone-400">Available {contact.business_hours}</p>
               </div>
             </div>
 

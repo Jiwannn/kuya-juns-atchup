@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Mail, CheckCircle, Trash2, RefreshCw, AlertCircle, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import toast from "react-hot-toast";
+import { Mail, CheckCircle, Trash2, RefreshCw, AlertCircle, Search, ChevronLeft, ChevronRight, Send, X } from "lucide-react";
 
 interface ContactMessage {
   id: number;
@@ -31,6 +32,13 @@ export default function AdminMessages() {
   const [filterStatus, setFilterStatus] = useState("all");
   const [search, setSearch] = useState("");
 
+  // Reply Modal State
+  const [replyTarget, setReplyTarget] = useState<ContactMessage | null>(null);
+  const [replySubject, setReplySubject] = useState("");
+  const [replyMessage, setReplyMessage] = useState("");
+  const [replySending, setReplySending] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
+
   const userEmail = session?.user?.email;
   const userRole = (session?.user as any)?.role;
   const isAdmin = userEmail === "febiemosura983@gmail.com" || userEmail === "superadmin@gmail.com" || userRole === "admin";
@@ -54,7 +62,7 @@ export default function AdminMessages() {
         search: search
       });
 
-      const res = await fetch(`/api/contact?${query.toString()}`);
+      const res = await fetch(`/api/contact?${query.toString()}`, { cache: "no-store" });
       
       const text = await res.text();
       if (!res.ok) throw new Error(text || "Failed to load messages");
@@ -109,6 +117,51 @@ export default function AdminMessages() {
       fetchMessages();
     } catch (error) {
       console.error("Error deleting message:", error);
+    }
+  };
+
+  const openReplyModal = (msg: ContactMessage) => {
+    setReplyTarget(msg);
+    setReplySubject(`Reply to your inquiry: ${msg.subject}`);
+    setReplyMessage("");
+    setReplyError(null);
+  };
+
+  const closeReplyModal = () => {
+    if (replySending) return;
+    setReplyTarget(null);
+    setReplyError(null);
+  };
+
+  const sendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyTarget) return;
+    setReplySending(true);
+    setReplyError(null);
+
+    try {
+      const res = await fetch(`/api/contact/${replyTarget.id}/reply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: replySubject,
+          message: replyMessage,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReplyError(data.error || "Failed to send reply via Gmail.");
+        return;
+      }
+
+      toast.success(`Reply sent to ${replyTarget.email}`);
+      setReplyTarget(null);
+      setReplyMessage("");
+      fetchMessages();
+    } catch {
+      setReplyError("Network error while sending reply.");
+    } finally {
+      setReplySending(false);
     }
   };
 
@@ -190,9 +243,12 @@ export default function AdminMessages() {
               </div>
               <p className="text-stone-700 mt-4 p-4 bg-stone-50 rounded-lg whitespace-pre-wrap">{msg.message}</p>
               
-              <div className="flex justify-between items-center mt-4 pt-4 border-t text-sm">
+              <div className="flex justify-between items-center mt-4 pt-4 border-t text-sm flex-wrap gap-2">
                 <span className="text-stone-400">{new Date(msg.created_at).toLocaleString()}</span>
-                <div className="flex gap-4">
+                <div className="flex gap-4 items-center">
+                  <button onClick={() => openReplyModal(msg)} className="text-[#c17817] hover:underline font-medium flex items-center gap-1">
+                    <Send className="w-4 h-4" /> Reply via Gmail
+                  </button>
                   {msg.status === 'unread' && (
                     <button onClick={() => updateStatus(msg.id, 'read')} className="text-blue-600 hover:underline flex items-center gap-1">
                       <CheckCircle className="w-4 h-4" /> Mark Read
@@ -223,6 +279,78 @@ export default function AdminMessages() {
           <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="p-2 text-stone-600 hover:text-[#c17817] disabled:text-stone-300">
             <ChevronRight className="w-5 h-5" />
           </button>
+        </div>
+      )}
+
+      {/* Reply via Gmail Modal */}
+      {replyTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={closeReplyModal}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center px-6 py-4 bg-[#2d1810] text-white">
+              <div>
+                <h2 className="text-lg font-bold">Reply via Business Gmail</h2>
+                <p className="text-xs text-[#f5e6d3]">To: {replyTarget.name} &lt;{replyTarget.email}&gt;</p>
+              </div>
+              <button onClick={closeReplyModal} disabled={replySending} className="text-stone-300 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={sendReply} className="p-6 space-y-4">
+              <div className="bg-stone-50 border border-stone-200 rounded-lg p-3 text-xs text-stone-600">
+                <p className="font-semibold text-stone-700 mb-1">Customer&apos;s message:</p>
+                <p className="whitespace-pre-wrap max-h-28 overflow-y-auto">{replyTarget.message}</p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-1">Subject</label>
+                <input
+                  type="text"
+                  value={replySubject}
+                  onChange={(e) => setReplySubject(e.target.value)}
+                  className="input-field"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-1">Reply Message</label>
+                <textarea
+                  value={replyMessage}
+                  onChange={(e) => setReplyMessage(e.target.value)}
+                  rows={5}
+                  placeholder="Write your reply to the customer..."
+                  className="input-field"
+                  required
+                />
+              </div>
+
+              {replyError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3">
+                  {replyError}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={closeReplyModal}
+                  disabled={replySending}
+                  className="px-4 py-2 border border-stone-300 rounded-lg text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={replySending || !replyMessage.trim()}
+                  className="btn-primary flex items-center gap-2"
+                >
+                  <Send className="w-4 h-4" />
+                  {replySending ? "Sending..." : "Send Reply"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

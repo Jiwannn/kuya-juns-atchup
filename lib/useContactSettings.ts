@@ -19,7 +19,7 @@ const FALLBACK: ContactSettings = {
 export function useContactSettings() {
   const [settings, setSettings] = useState<ContactSettings>(FALLBACK);
   useEffect(() => {
-    fetch("/api/admin/contact-settings")
+    fetch("/api/admin/contact-settings", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (d && d.phone) setSettings({ ...FALLBACK, ...d }); })
       .catch(() => {});

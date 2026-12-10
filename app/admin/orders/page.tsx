@@ -45,7 +45,7 @@ export default function AdminOrders() {
   const fetchOrders = async () => {
     try {
       const url = filter === "all" ? "/api/orders" : `/api/orders?status=${filter}`;
-      const response = await fetch(url);
+      const response = await fetch(url, { cache: "no-store" });
       const data = await response.json();
       setOrders(Array.isArray(data) ? data : []);
     } catch (error) {

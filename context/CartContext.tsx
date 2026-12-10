@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
+import { useSession } from "next-auth/react";
 
 interface CartItem {
   id: number;
@@ -24,20 +25,81 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const GUEST_CART_KEY = "cart_guest";
+const LEGACY_CART_KEY = "cart";
+
+function readCartFromStorage(key: string): CartItem[] {
+  try {
+    const saved = localStorage.getItem(key);
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { data: session, status } = useSession();
   const [items, setItems] = useState<CartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const prevAuthUserRef = useRef<string | null>(null);
+
+  const authUserId =
+    status === "authenticated"
+      ? ((session?.user as any)?.id as string | undefined) || session?.user?.email || null
+      : null;
+
+  const storageKey =
+    status === "loading"
+      ? null
+      : authUserId
+      ? `cart_${authUserId}`
+      : GUEST_CART_KEY;
 
   useEffect(() => {
-    const savedCart = localStorage.getItem("cart");
-    if (savedCart) {
-      setItems(JSON.parse(savedCart));
+    if (!storageKey || loadedKey === storageKey) return;
+
+    const prevAuthUser = prevAuthUserRef.current;
+
+    // On logout, preserve the signed-out user's own `cart_<user>` key for when they log back in,
+    // while clearing the active UI cart and any guest/legacy storage so other accounts never see it.
+    if (prevAuthUser && !authUserId) {
+      localStorage.removeItem(GUEST_CART_KEY);
+      localStorage.removeItem(LEGACY_CART_KEY);
+      prevAuthUserRef.current = null;
+      setItems([]);
+      setIsOpen(false);
+      setLoadedKey(storageKey);
+      return;
     }
-  }, []);
+
+    // Never carry over guest/logged-out items into a signed-in user's account
+    if (authUserId && !prevAuthUser) {
+      localStorage.removeItem(GUEST_CART_KEY);
+      localStorage.removeItem(LEGACY_CART_KEY);
+    }
+
+    const nextItems = readCartFromStorage(storageKey);
+
+    if (prevAuthUser !== authUserId) {
+      setIsOpen(false);
+    }
+
+    prevAuthUserRef.current = authUserId;
+    setItems(nextItems);
+    setLoadedKey(storageKey);
+  }, [storageKey, loadedKey, authUserId]);
 
   useEffect(() => {
-    localStorage.setItem("cart", JSON.stringify(items));
-  }, [items]);
+    if (!storageKey || loadedKey !== storageKey) return;
+    if (items.length === 0) {
+      localStorage.removeItem(storageKey);
+    } else {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+    }
+  }, [items, storageKey, loadedKey]);
 
   const addItem = (item: CartItem) => {
     setItems((prev) => {
@@ -72,6 +134,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => {
     setItems([]);
+    setIsOpen(false);
+    if (storageKey) {
+      localStorage.removeItem(storageKey);
+    }
+    localStorage.removeItem(GUEST_CART_KEY);
+    localStorage.removeItem(LEGACY_CART_KEY);
   };
 
   const toggleCart = () => {

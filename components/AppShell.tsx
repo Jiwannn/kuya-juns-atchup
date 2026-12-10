@@ -17,7 +17,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const showChrome = !isAuthPage && !isAdminPage;
 
   // Hide the footer on specific pages
-  const hideFooter = isAuthPage || isAdminPage || pathname === "/checkout";
+  const hideFooter =
+    isAuthPage ||
+    isAdminPage ||
+    pathname === "/checkout" ||
+    pathname === "/menu" ||
+    pathname === "/catering" ||
+    pathname === "/about";
 
   return (
     <div className="min-h-screen flex flex-col bg-stone-50">
