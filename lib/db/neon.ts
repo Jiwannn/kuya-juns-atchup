@@ -6,7 +6,6 @@ const sqlExecutor = neon(process.env.POSTGRES_URL!);
 // For tagged template literals - this is the default export
 export default async function sql(strings: any, ...values: any[]) {
   try {
-    // Execute the tagged template query
     const result = await sqlExecutor(strings, ...values);
     return result || [];
   } catch (error) {
@@ -14,6 +13,9 @@ export default async function sql(strings: any, ...values: any[]) {
     throw error;
   }
 }
+
+// Raw Neon executor — has .transaction(), .unsafe(), etc.
+export { sqlExecutor as rawSql };
 
 // Named export for backward compatibility
 export { sql as sqlTag };

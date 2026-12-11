@@ -171,13 +171,13 @@ export async function GET(request: Request) {
   }
 }
 
-// POST { date } -> CALL sp_generate_daily_sales(date)
+// POST { date } -> CALL sp_generate_daily_sales(date, generated_by)
 export async function POST(request: Request) {
   try {
     const me = await getCurrentUser();
     if (!me?.isAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const { date } = await request.json();
-    await sql`CALL sp_generate_daily_sales(${date}::date)`;
+    await sql`CALL sp_generate_daily_sales(${date}::date, ${me.id}::int)`;
     return NextResponse.json(await load(date, "daily"), { headers: { "Cache-Control": "no-store" } });
   } catch (error: any) {
     const { message, status } = dbErrorResponse(error);

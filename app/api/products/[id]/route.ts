@@ -1,5 +1,5 @@
-import { sql } from "@vercel/postgres";
 import { NextResponse } from "next/server";
+import sql, { rawSql } from "@/lib/db/neon";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET(
@@ -7,15 +7,15 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const product = await sql`
+    const rows = await sql`
       SELECT * FROM products WHERE id = ${params.id}
     `;
 
-    if (product.rows.length === 0) {
+    if (rows.length === 0) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    return NextResponse.json(product.rows[0]);
+    return NextResponse.json(rows[0]);
   } catch (error) {
     console.error("Error fetching product:", error);
     return NextResponse.json({ error: "Failed to fetch product" }, { status: 500 });
@@ -39,23 +39,28 @@ export async function PUT(
       return NextResponse.json({ error: "Name, positive price, and category are required" }, { status: 400 });
     }
 
-    const result = await sql`
-      UPDATE products 
-      SET name = ${name},
-          description = ${description},
-          price = ${price},
-          category = ${category},
-          image_url = ${image_url},
-          is_available = ${is_available}
-      WHERE id = ${params.id}
-      RETURNING *
-    `;
+    // transaction-local set_config so trgf_products_audit records the actor
+    const results = await rawSql.transaction([
+      rawSql`SELECT set_config('app.user_id', ${String(me.id)}, true)`,
+      rawSql`
+        UPDATE products
+        SET name = ${name},
+            description = ${description},
+            price = ${price},
+            category = ${category},
+            image_url = ${image_url},
+            is_available = ${is_available}
+        WHERE id = ${params.id}
+        RETURNING *
+      `,
+    ]);
 
-    if (result.rows.length === 0) {
+    const updated = results[1]?.[0];
+    if (!updated) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    return NextResponse.json(result.rows[0]);
+    return NextResponse.json(updated);
   } catch (error: any) {
     console.error("Error updating product:", error);
     if (error?.code === "23505") {
@@ -75,9 +80,10 @@ export async function DELETE(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    await sql`
-      DELETE FROM products WHERE id = ${params.id}
-    `;
+    await rawSql.transaction([
+      rawSql`SELECT set_config('app.user_id', ${String(me.id)}, true)`,
+      rawSql`DELETE FROM products WHERE id = ${params.id}`,
+    ]);
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
@@ -105,11 +111,14 @@ export async function PATCH(
     const body = await request.json();
     const { is_available } = body;
 
-    await sql`
-      UPDATE products 
-      SET is_available = ${is_available}
-      WHERE id = ${params.id}
-    `;
+    await rawSql.transaction([
+      rawSql`SELECT set_config('app.user_id', ${String(me.id)}, true)`,
+      rawSql`
+        UPDATE products
+        SET is_available = ${is_available}
+        WHERE id = ${params.id}
+      `,
+    ]);
 
     return NextResponse.json({ success: true });
   } catch (error) {
