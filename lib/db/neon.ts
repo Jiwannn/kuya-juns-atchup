@@ -1,21 +1,26 @@
-import { neon } from '@neondatabase/serverless';
 
-// Create SQL executor
+import { neon } from "@neondatabase/serverless";
+
+// Raw Neon executor.
+// Supports tagged SQL queries and .transaction().
 const sqlExecutor = neon(process.env.POSTGRES_URL!);
 
-// For tagged template literals - this is the default export
-export default async function sql(strings: any, ...values: any[]) {
+// Default export — keeps existing imports working.
+export default async function sql(
+  strings: TemplateStringsArray | any,
+  ...values: any[]
+) {
   try {
     const result = await sqlExecutor(strings, ...values);
     return result || [];
   } catch (error) {
-    console.error('Database query error:', error);
+    console.error("Database query error:", error);
     throw error;
   }
 }
 
-// Raw Neon executor — has .transaction(), .unsafe(), etc.
+// Named export for raw Neon transactions.
 export { sqlExecutor as rawSql };
 
-// Named export for backward compatibility
+// Backward compatibility.
 export { sql as sqlTag };

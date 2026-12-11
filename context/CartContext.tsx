@@ -1,6 +1,13 @@
+
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useRef } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+} from "react";
 import { useSession } from "next-auth/react";
 
 interface CartItem {
@@ -21,6 +28,7 @@ interface CartContextType {
   totalPrice: number;
   isOpen: boolean;
   toggleCart: () => void;
+  isReady: boolean;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -31,24 +39,37 @@ const LEGACY_CART_KEY = "cart";
 function readCartFromStorage(key: string): CartItem[] {
   try {
     const saved = localStorage.getItem(key);
+
     if (!saved) return [];
+
     const parsed = JSON.parse(saved);
+
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
+export function CartProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { data: session, status } = useSession();
+
   const [items, setItems] = useState<CartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+
   const prevAuthUserRef = useRef<string | null>(null);
 
   const authUserId =
     status === "authenticated"
-      ? ((session?.user as any)?.id as string | undefined) || session?.user?.email || null
+      ? String(
+          (session?.user as any)?.id ||
+          session?.user?.email ||
+          ""
+        ) || null
       : null;
 
   const storageKey =
@@ -58,95 +79,133 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       ? `cart_${authUserId}`
       : GUEST_CART_KEY;
 
+  const isReady =
+    storageKey !== null && loadedKey === storageKey;
+
+  // Load the cart belonging to the current session.
   useEffect(() => {
-    if (!storageKey || loadedKey === storageKey) return;
+    if (!storageKey) return;
 
-    const prevAuthUser = prevAuthUserRef.current;
+    const previousUser = prevAuthUserRef.current;
 
-    // On logout, preserve the signed-out user's own `cart_<user>` key for when they log back in,
-    // while clearing the active UI cart and any guest/legacy storage so other accounts never see it.
-    if (prevAuthUser && !authUserId) {
+    // When logging out, do not transfer the previous account's cart
+    // into the guest cart.
+    if (previousUser && !authUserId) {
       localStorage.removeItem(GUEST_CART_KEY);
       localStorage.removeItem(LEGACY_CART_KEY);
-      prevAuthUserRef.current = null;
+
       setItems([]);
       setIsOpen(false);
       setLoadedKey(storageKey);
+
+      prevAuthUserRef.current = null;
       return;
     }
 
-    // Never carry over guest/logged-out items into a signed-in user's account
-    if (authUserId && !prevAuthUser) {
+    // When logging in, do not transfer guest cart items
+    // into the authenticated account.
+    if (authUserId && !previousUser) {
       localStorage.removeItem(GUEST_CART_KEY);
       localStorage.removeItem(LEGACY_CART_KEY);
     }
 
     const nextItems = readCartFromStorage(storageKey);
 
-    if (prevAuthUser !== authUserId) {
+    if (previousUser !== authUserId) {
       setIsOpen(false);
     }
 
     prevAuthUserRef.current = authUserId;
+
     setItems(nextItems);
     setLoadedKey(storageKey);
-  }, [storageKey, loadedKey, authUserId]);
+  }, [storageKey, authUserId]);
 
+  // Save only after the correct cart has loaded.
   useEffect(() => {
-    if (!storageKey || loadedKey !== storageKey) return;
+    if (!isReady || !storageKey) return;
+
     if (items.length === 0) {
       localStorage.removeItem(storageKey);
     } else {
-      localStorage.setItem(storageKey, JSON.stringify(items));
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(items)
+      );
     }
-  }, [items, storageKey, loadedKey]);
+  }, [items, storageKey, isReady]);
 
   const addItem = (item: CartItem) => {
-    setItems((prev) => {
-      const existing = prev.find((i) => i.id === item.id);
+    if (!isReady) return;
+
+    setItems((previous) => {
+      const existing = previous.find(
+        (i) => i.id === item.id
+      );
+
       if (existing) {
-        return prev.map((i) =>
+        return previous.map((i) =>
           i.id === item.id
-            ? { ...i, quantity: i.quantity + item.quantity }
+            ? {
+                ...i,
+                quantity: i.quantity + item.quantity,
+              }
             : i
         );
       }
-      return [...prev, item];
+
+      return [...previous, item];
     });
 
-    // ADD THIS LINE TO AUTOMATICALLY OPEN THE CART
     setIsOpen(true);
   };
 
   const removeItem = (id: number) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    if (!isReady) return;
+
+    setItems((previous) =>
+      previous.filter((item) => item.id !== id)
+    );
   };
 
-  const updateQuantity = (id: number, quantity: number) => {
+  const updateQuantity = (
+    id: number,
+    quantity: number
+  ) => {
+    if (!isReady) return;
+
     if (quantity <= 0) {
       removeItem(id);
       return;
     }
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, quantity } : item))
+
+    setItems((previous) =>
+      previous.map((item) =>
+        item.id === id
+          ? { ...item, quantity }
+          : item
+      )
     );
   };
 
   const clearCart = () => {
+    if (!isReady || !storageKey) return;
+
     setItems([]);
     setIsOpen(false);
-    if (storageKey) {
-      localStorage.removeItem(storageKey);
-    }
-    localStorage.removeItem(GUEST_CART_KEY);
-    localStorage.removeItem(LEGACY_CART_KEY);
+    localStorage.removeItem(storageKey);
   };
 
   const toggleCart = () => {
-    setIsOpen(!isOpen);
+    if (!isReady) return;
+    setIsOpen((previous) => !previous);
   };
 
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  const totalItems = items.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
   const totalPrice = items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
@@ -164,6 +223,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         totalPrice,
         isOpen,
         toggleCart,
+        isReady,
       }}
     >
       {children}
@@ -173,8 +233,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
 export function useCart() {
   const context = useContext(CartContext);
+
   if (context === undefined) {
-    throw new Error("useCart must be used within a CartProvider");
+    throw new Error(
+      "useCart must be used within a CartProvider"
+    );
   }
+
   return context;
 }
