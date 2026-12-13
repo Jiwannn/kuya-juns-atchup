@@ -53,7 +53,7 @@ export default function AboutPage() {
               aria-label="Home-cooked Filipino dishes"
             />
             <div className="p-8 md:p-10 space-y-5 text-stone-600 leading-relaxed">
-              <p>It all started in a small kitchen in 2010, when Kuya Jun decided to share his family's secret recipe for Atchup Sabaw with the neighborhood. What began as a small sari-sari store venture quickly grew into a beloved local eatery known for its hearty, flavorful, and affordable meals.</p>
+              <p>It all started in a small kitchen in 2007, when Kuya Jun decided to share his family's secret recipe for Atchup Sabaw with the neighborhood. What began as a small sari-sari store venture quickly grew into a beloved local eatery known for its hearty, flavorful, and affordable meals.</p>
               <p>Today, Kuya Jun's Atchup Sabaw has become a go-to destination for those craving authentic, home-cooked Filipino comfort food. We've served thousands of happy customers, catered countless events, and maintained the same quality and love in every serving.</p>
               <p className="text-[#2d1810] font-medium border-l-4 border-[#c17817] pl-4">Our secret? Simple: fresh ingredients, traditional cooking methods, and a whole lot of love.</p>
             </div>
