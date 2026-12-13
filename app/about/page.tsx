@@ -35,7 +35,7 @@ export default function AboutPage() {
         <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#c17817]/20 blur-3xl" />
         <div className="absolute -bottom-32 -left-20 w-96 h-96 rounded-full bg-[#c17817]/10 blur-3xl" />
         <div className="relative container mx-auto px-4 py-24 text-center text-white">
-          <span className="inline-block bg-white/10 border border-white/20 rounded-full px-4 py-1 text-sm mb-5">Since 2010</span>
+          <span className="inline-block bg-white/10 border border-white/20 rounded-full px-4 py-1 text-sm mb-5">Since 2007</span>
           <h1 className="text-5xl md:text-6xl font-bold mb-4">About Us</h1>
           <p className="text-xl text-stone-300 max-w-2xl mx-auto">Serving authentic Atchup Sabaw with love and tradition.</p>
         </div>
