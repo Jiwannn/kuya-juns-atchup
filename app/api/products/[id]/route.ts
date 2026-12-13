@@ -88,7 +88,7 @@ export async function GET(
 }
 
 // PUT /api/products/[id]
-// Updates product details and records the admin in audit_logs.
+// Updates all product details and availability.
 export async function PUT(
   request: Request,
   { params }: RouteContext
@@ -110,15 +110,30 @@ export async function PUT(
     const body = await request.json();
 
     const name = String(body.name || "").trim();
+    const description = String(body.description || "").trim();
     const price = Number(body.price);
     const category = String(body.category || "").trim();
+    const image_url = String(body.image_url || "");
+    const is_available = body.is_available;
 
-    if (!name || !category || !Number.isFinite(price) || price <= 0) {
+    if (
+      !name ||
+      !category ||
+      !Number.isFinite(price) ||
+      price <= 0
+    ) {
       return NextResponse.json(
         {
           error:
             "Name, category, and a valid price greater than zero are required.",
         },
+        { status: 400 }
+      );
+    }
+
+    if (typeof is_available !== "boolean") {
+      return NextResponse.json(
+        { error: "is_available must be a boolean" },
         { status: 400 }
       );
     }
@@ -135,8 +150,11 @@ export async function PUT(
         UPDATE products
         SET
           name = ${name},
+          description = ${description},
           price = ${price},
-          category = ${category}
+          category = ${category},
+          image_url = ${image_url},
+          is_available = ${is_available}
         WHERE id = ${id}::int
         RETURNING *
       `,
@@ -153,6 +171,7 @@ export async function PUT(
 
     return NextResponse.json({
       success: true,
+      message: "Product updated successfully",
       product: updated,
     });
   } catch (error: any) {
