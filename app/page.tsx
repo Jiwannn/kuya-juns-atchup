@@ -59,7 +59,7 @@ export default function Home() {
           <div className="text-white space-y-6 z-10">
             <span className="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-4 py-1.5 text-sm font-medium tracking-wide backdrop-blur-sm">
               <span className="w-2 h-2 rounded-full bg-[#c17817] animate-pulse"></span>
-              Serving the community since 2010
+              Serving the community since 2007
             </span>
             
             <h1 className="text-5xl md:text-7xl font-extrabold leading-[1.1] tracking-tight">
